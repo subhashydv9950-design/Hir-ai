@@ -3,6 +3,7 @@ import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, Pause
 import { planScenes } from './lib/scenePlanner';
 import SceneCanvas from './components/SceneCanvas';
 import { exportStoryboard } from './lib/videoExporter';
+import { parseProjectFile } from './lib/projectIO';
 
 const STORAGE_KEY = 'hir-ai-workspace-v1';
 function loadWorkspace() {
@@ -112,15 +113,15 @@ export default function App() {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      const data = JSON.parse(await file.text());
-      if (data.app !== 'HIR AI' || !Array.isArray(data.scenes) || !data.scenes.every(scene => typeof scene.title === 'string' && typeof scene.voice === 'string' && Number.isFinite(Number(scene.seconds)))) throw new Error('Invalid project file');
-      setTopic(typeof data.topic === 'string' ? data.topic : 'Imported project');
-      setFormat(data.format === '9:16' ? '9:16' : '16:9');
-      setScenes(data.scenes.map(scene => ({ ...scene, seconds: Math.min(20, Math.max(3, Number(scene.seconds))) })));
+      const project = parseProjectFile(await file.text());
+      setTopic(project.topic);
+      setFormat(project.format);
+      setScenes(project.scenes);
       setActive(0);
-      setProjects(items => [typeof data.topic === 'string' && data.topic.trim() ? data.topic.trim() : 'Imported project', ...items].slice(0, 12));
+      setIsPlaying(false);
+      setProjects(items => [project.topic.trim() || 'Imported project', ...items].slice(0, 12));
     } catch {
-      window.alert('This file is not a valid HIR AI project.');
+      window.alert('This file is not a valid HIR AI project. Check that it contains 1 to 20 valid scenes.');
     } finally { event.target.value = ''; }
   }
 
