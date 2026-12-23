@@ -18,6 +18,7 @@ An independent workspace for planning animated explainer videos.
 - Browser autosave for the current workspace.
 - Import and export project files as portable JSON.
 - Distinct animated geometry for different scene previews.
+- Storyboard playback controls with automatic scene advancement based on each scene's duration, plus previous/next navigation.
 - GitHub Actions production-build check.
 - Landscape (16:9) and portrait (9:16) project format selection.
 
