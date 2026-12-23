@@ -1,1 +1,74 @@
-import{useMemo,useState}from'react';import{Clapperboard,Plus,Sparkles,FolderKanban,Film,Settings,Play,Clock3,ArrowRight,CheckCircle2}from'lucide-react';import{planScenes}from'./lib/scenePlanner';import SceneCanvas from'./components/SceneCanvas';export default function App(){const[topic,setTopic]=useState('');const[format,setFormat]=useState('16:9');const[scenes,setScenes]=useState([]);const[active,setActive]=useState(0);const[projects,setProjects]=useState(['How does the internet work?','The water cycle','A beginner guide to statistics']);const[show,setShow]=useState(false);const duration=useMemo(()=>scenes.reduce((n,s)=>n+s.seconds,0),[scenes]);function changeDuration(value){setScenes(items=>items.map((item,i)=>i===active?{...item,seconds:Number(value)}:item))}function generate(){if(!topic.trim())return;setScenes(planScenes(topic));setProjects(p=>[topic.trim(),...p]);setActive(0);setShow(false)}return <div className="layout"><aside className="side"><div className="brand"><span className="logo"><Clapperboard/></span><span><b>HIR AI</b><small>CREATIVE STUDIO</small></span></div><div className="workspace">MY WORKSPACE <span>⌄</span></div><p className="muted label">MENU</p><button className="nav selected"><FolderKanban/> Overview</button><button className="nav" onClick={()=>setShow(true)}><Film/> Video studio</button><button className="nav"><Settings/> Settings</button><div className="side-bottom"><div className="user"><span>H</span><div><b>HIR Creator</b><small>Personal workspace</small></div></div></div></aside><main><header><span>Workspace / <b>Overview</b></span><span className="saved"><CheckCircle2/> Local demo workspace</span></header><div className="content"><section className="intro"><div><div className="eyebrow"><Sparkles/> IDEAS INTO VISUAL STORIES</div><h1>Create videos that <i>explain.</i></h1><p>Start with a topic. Build a story. Plan your scenes.</p></div><button className="primary" onClick={()=>setShow(true)}><Plus/> New video</button></section><section className="hero"><div><span className="tag">HIR AI STUDIO</span><h2>Make complex ideas<br/>feel simple.</h2><p>Your creative workspace for planning animated explainers.</p><button className="light" onClick={()=>setShow(true)}>Create a project <ArrowRight/></button></div><div className="art"><div className="orb"></div><div className="mock"><div className="play"><Play fill="currentColor"/></div><b>Visual storytelling</b><small>One scene at a time</small><div className="bars"><i/><i/><i/><i/><i/></div></div></div></section><section className="metrics"><div><small>PROJECTS</small><b>{projects.length.toString().padStart(2,'0')}</b><span>In your workspace</span></div><div><small>SCENE PLANNER</small><b>Ready</b><span>Local demo mode</span></div><div><small>VIDEO FORMATS</small><b>2</b><span>Landscape and portrait</span></div></section><section className="projects"><div className="section-title"><div><h3>Recent projects</h3><p>Continue shaping your ideas.</p></div><button onClick={()=>setShow(true)}>New project <ArrowRight/></button></div><div className="project-grid">{projects.slice(0,3).map((p,i)=><button className="project" key={p} onClick={()=>{setTopic(p);setShow(true)}}><div className={'thumb t'+i}><span>{['◌','◈','∑'][i]}</span><small>{i===1?'9:16':'16:9'}</small></div><b>{p}</b><small>Draft · {i===0?'Just now':'Recently edited'}</small></button>)}</div></section>{scenes.length>0&&<section className="planner"><div className="section-title"><div><h3>Scene outline</h3><p>{scenes.length} scenes · about {duration} seconds</p></div><span className="tag">DEMO PLAN</span></div><div className="scene-layout"><div className="scene-list">{scenes.map((s,i)=><button className={active===i?'scene active':'scene'} onClick={()=>setActive(i)} key={s.title}><span>{String(i+1).padStart(2,'0')}</span><div><b>{s.title}</b><small>{s.seconds}s · {s.visual}</small></div></button>)}</div><div className="preview"><small>HIR AI · LIVE 3D SCENE {active+1}</small><SceneCanvas sceneIndex={active} format={format}/><h3>{scenes[active].title}</h3><p>{scenes[active].voice}</p><footer>Interactive Three.js preview <span>{format}</span></footer></div></div><div className="timeline"><div className="timeline-head"><b>Scene timing</b><span>{duration}s total</span></div><div className="timeline-track">{scenes.map((scene,i)=><button key={scene.title} onClick={()=>setActive(i)} className={active===i?'timeline-segment current':'timeline-segment'} style={{flex:scene.seconds}} title={scene.title}><span>{i+1}</span></button>)}</div><div className="duration-control"><label htmlFor="scene-duration">SCENE {active+1} DURATION</label><input id="scene-duration" type="range" min="3" max="20" value={scenes[active]?.seconds||5} onChange={e=>changeDuration(e.target.value)}/><b>{scenes[active]?.seconds||5} sec</b></div></div></section>}<div className="foot">HIR AI · Independent tools for visual storytelling.</div></div></main>{show&&<div className="overlay"><div className="dialog"><button className="close" onClick={()=>setShow(false)}>×</button><div className="eyebrow"><Sparkles/> NEW PROJECT</div><h2>What are we explaining?</h2><p>Enter a topic to create a starter scene outline. This version uses a local demo planner.</p><label>VIDEO TOPIC</label><textarea rows="3" value={topic} onChange={e=>setTopic(e.target.value)} placeholder="For example: How does machine learning work?"/><label>VIDEO FORMAT</label><div className="formats"><button className={format==='16:9'?'chosen':''} onClick={()=>setFormat('16:9')}>▰ Landscape <small>16:9</small></button><button className={format==='9:16'?'chosen':''} onClick={()=>setFormat('9:16')}>▯ Portrait <small>9:16</small></button></div><button className="primary full" disabled={!topic.trim()} onClick={generate}><Sparkles/> Generate scene outline <ArrowRight/></button></div></div>}</div>}
+import { useEffect, useMemo, useState } from 'react';
+import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { planScenes } from './lib/scenePlanner';
+import SceneCanvas from './components/SceneCanvas';
+
+const STORAGE_KEY = 'hir-ai-workspace-v1';
+function loadWorkspace() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved && Array.isArray(saved.projects) && Array.isArray(saved.scenes)) return saved;
+  } catch { /* Ignore invalid or unavailable local data. */ }
+  return { topic: '', format: '16:9', scenes: [], active: 0, projects: ['How does the internet work?', 'The water cycle', 'A beginner guide to statistics'] };
+}
+
+export default function App() {
+  const [initial] = useState(loadWorkspace);
+  const [topic, setTopic] = useState(initial.topic);
+  const [format, setFormat] = useState(initial.format);
+  const [scenes, setScenes] = useState(initial.scenes);
+  const [active, setActive] = useState(Math.min(initial.active || 0, Math.max(0, initial.scenes.length - 1)));
+  const [projects, setProjects] = useState(initial.projects);
+  const [show, setShow] = useState(false);
+  const duration = useMemo(() => scenes.reduce((n, s) => n + Number(s.seconds || 0), 0), [scenes]);
+
+  useEffect(() => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ topic, format, scenes, active, projects })); }
+    catch { /* The editor remains usable if browser storage is unavailable. */ }
+  }, [topic, format, scenes, active, projects]);
+
+  function updateScene(field, value) {
+    setScenes(items => items.map((item, i) => i === active ? { ...item, [field]: field === 'seconds' ? Number(value) : value } : item));
+  }
+  function generate() {
+    if (!topic.trim()) return;
+    setScenes(planScenes(topic));
+    setProjects(items => [topic.trim(), ...items.filter(item => item !== topic.trim())].slice(0, 12));
+    setActive(0);
+    setShow(false);
+  }
+
+  return <div className="layout">
+    <aside className="side">
+      <div className="brand"><span className="logo"><Clapperboard /></span><span><b>HIR AI</b><small>CREATIVE STUDIO</small></span></div>
+      <div className="workspace">MY WORKSPACE <span>⌄</span></div>
+      <p className="muted label">MENU</p>
+      <button className="nav selected"><FolderKanban /> Overview</button>
+      <button className="nav" onClick={() => setShow(true)}><Film /> Video studio</button>
+      <button className="nav" onClick={() => window.alert('Workspace settings will be added in a later version.')}><Settings /> Settings</button>
+      <div className="side-bottom"><div className="user"><span>H</span><div><b>HIR Creator</b><small>Personal workspace</small></div></div></div>
+    </aside>
+    <main>
+      <header><span>Workspace / <b>Overview</b></span><span className="saved"><CheckCircle2 /> Saved in this browser</span></header>
+      <div className="content">
+        <section className="intro"><div><div className="eyebrow"><Sparkles /> IDEAS INTO VISUAL STORIES</div><h1>Create videos that <i>explain.</i></h1><p>Start with a topic. Build a story. Plan your scenes.</p></div><button className="primary" onClick={() => setShow(true)}><Plus /> New video</button></section>
+        <section className="hero"><div><span className="tag">HIR AI STUDIO</span><h2>Make complex ideas<br />feel simple.</h2><p>Your creative workspace for planning animated explainers.</p><button className="light" onClick={() => setShow(true)}>Create a project <ArrowRight /></button></div><div className="art"><div className="orb"></div><div className="mock"><div className="play"><Play fill="currentColor" /></div><b>Visual storytelling</b><small>One scene at a time</small><div className="bars"><i /><i /><i /><i /><i /></div></div></div></section>
+        <section className="metrics"><div><small>PROJECTS</small><b>{projects.length.toString().padStart(2, '0')}</b><span>In your workspace</span></div><div><small>SCENE PLANNER</small><b>Ready</b><span>Local demo mode</span></div><div><small>VIDEO FORMATS</small><b>2</b><span>Landscape and portrait</span></div></section>
+        <section className="projects"><div className="section-title"><div><h3>Recent projects</h3><p>Continue shaping your ideas.</p></div><button onClick={() => setShow(true)}>New project <ArrowRight /></button></div><div className="project-grid">{projects.slice(0, 3).map((p, i) => <button className="project" key={p} onClick={() => { setTopic(p); setScenes(planScenes(p)); setActive(0); setShow(false); }}><div className={'thumb t' + i}><span>{['◌', '◈', '∑'][i]}</span><small>16:9</small></div><b>{p}</b><small>Saved project</small></button>)}</div></section>
+        {scenes.length > 0 && <section className="planner">
+          <div className="section-title"><div><h3>Scene editor</h3><p>{scenes.length} scenes · about {duration} seconds</p></div><span className="tag">LOCAL PROJECT</span></div>
+          <div className="scene-layout">
+            <div className="scene-list">{scenes.map((s, i) => <button className={active === i ? 'scene active' : 'scene'} onClick={() => setActive(i)} key={i}><span>{String(i + 1).padStart(2, '0')}</span><div><b>{s.title}</b><small>{s.seconds}s · {s.visual}</small></div></button>)}</div>
+            <div className="preview"><small>HIR AI · LIVE 3D SCENE {active + 1}</small><SceneCanvas sceneIndex={active} format={format} /><h3>{scenes[active].title}</h3><p>{scenes[active].voice}</p><footer>Interactive Three.js preview <span>{format}</span></footer></div>
+          </div>
+          <div className="timeline"><div className="timeline-head"><b>Scene timing</b><span>{duration}s total</span></div><div className="timeline-track">{scenes.map((scene, i) => <button key={i} onClick={() => setActive(i)} className={active === i ? 'timeline-segment current' : 'timeline-segment'} style={{ flex: scene.seconds }} title={scene.title}><span>{i + 1}</span></button>)}</div>
+            <div className="duration-control"><label htmlFor="scene-duration">SCENE {active + 1} DURATION</label><input id="scene-duration" type="range" min="3" max="20" value={scenes[active]?.seconds || 5} onChange={e => updateScene('seconds', e.target.value)} /><b>{scenes[active]?.seconds || 5} sec</b></div>
+            <div className="scene-fields"><label htmlFor="scene-title">SCENE TITLE</label><input id="scene-title" value={scenes[active]?.title || ''} onChange={e => updateScene('title', e.target.value)} /><label htmlFor="scene-voice">NARRATION / VOICEOVER SCRIPT</label><textarea id="scene-voice" rows="4" value={scenes[active]?.voice || ''} onChange={e => updateScene('voice', e.target.value)} placeholder="Write what the narrator should say in this scene..." /><p className="field-note">Changes are saved automatically in this browser. Voice recording and MP4 export are not available yet.</p></div>
+          </div>
+        </section>}
+        <div className="foot">HIR AI · Independent tools for visual storytelling.</div>
+      </div>
+    </main>
+    {show && <div className="overlay"><div className="dialog"><button className="close" onClick={() => setShow(false)}>×</button><div className="eyebrow"><Sparkles /> NEW PROJECT</div><h2>What are we explaining?</h2><p>Enter a topic to create a starter scene outline. This version uses a local demo planner.</p><label>VIDEO TOPIC</label><textarea rows="3" value={topic} onChange={e => setTopic(e.target.value)} placeholder="For example: How does machine learning work?" /><label>VIDEO FORMAT</label><div className="formats"><button className={format === '16:9' ? 'chosen' : ''} onClick={() => setFormat('16:9')}>▰ Landscape <small>16:9</small></button><button className={format === '9:16' ? 'chosen' : ''} onClick={() => setFormat('9:16')}>▯ Portrait <small>9:16</small></button></div><button className="primary full" disabled={!topic.trim()} onClick={generate}><Sparkles /> Generate scene outline <ArrowRight /></button></div></div>}
+  </div>;
+}
