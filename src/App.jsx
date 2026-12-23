@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, Pause, SkipBack, SkipForward, ArrowRight, CheckCircle2, Download, Upload } from 'lucide-react';
+import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, Pause, SkipBack, SkipForward, ArrowRight, CheckCircle2, Download, Upload, Volume2, VolumeX } from 'lucide-react';
 import { planScenes } from './lib/scenePlanner';
 import SceneCanvas from './components/SceneCanvas';
 import { exportStoryboard } from './lib/videoExporter';
@@ -24,6 +24,7 @@ export default function App() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
+  const [speechPlaying, setSpeechPlaying] = useState(false);
   const importInput = useRef(null);
   const duration = useMemo(() => scenes.reduce((n, s) => n + Number(s.seconds || 0), 0), [scenes]);
 
@@ -38,9 +39,31 @@ export default function App() {
   }, [isPlaying, active, scenes]);
 
   useEffect(() => {
+    window.speechSynthesis?.cancel();
+    setSpeechPlaying(false);
+  }, [active]);
+
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+
+  useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ topic, format, scenes, active, projects })); }
     catch { /* The editor remains usable if browser storage is unavailable. */ }
   }, [topic, format, scenes, active, projects]);
+
+  function toggleSpeech() {
+    if (!(\'speechSynthesis\' in window)) { window.alert(\'Speech playback is not supported in this browser.\'); return; }
+    if (speechPlaying) { window.speechSynthesis.cancel(); setSpeechPlaying(false); return; }
+    const text = scenes[active]?.voice?.trim();
+    if (!text) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = /[\\u0900-\\u097F]/.test(text) ? \'hi-IN\' : \'en-IN\';
+    utterance.rate = 0.95;
+    utterance.onend = () => setSpeechPlaying(false);
+    utterance.onerror = () => setSpeechPlaying(false);
+    setSpeechPlaying(true);
+    window.speechSynthesis.speak(utterance);
+  }
 
   function updateScene(field, value) {
     setScenes(items => items.map((item, i) => i === active ? { ...item, [field]: field === 'seconds' ? Number(value) : value } : item));
@@ -129,7 +152,7 @@ export default function App() {
           </div>
           <div className="timeline"><div className="timeline-head"><b>Scene timing</b><span>{duration}s total</span></div><div className="timeline-track">{scenes.map((scene, i) => <button key={i} onClick={() => { setIsPlaying(false); setActive(i); }} className={active === i ? 'timeline-segment current' : 'timeline-segment'} style={{ flex: scene.seconds }} title={scene.title}><span>{i + 1}</span></button>)}</div>
             <div className="duration-control"><label htmlFor="scene-duration">SCENE {active + 1} DURATION</label><input id="scene-duration" type="range" min="3" max="20" value={scenes[active]?.seconds || 5} onChange={e => updateScene('seconds', e.target.value)} /><b>{scenes[active]?.seconds || 5} sec</b></div>
-            <div className="scene-fields"><label htmlFor="scene-title">SCENE TITLE</label><input id="scene-title" value={scenes[active]?.title || ''} onChange={e => updateScene('title', e.target.value)} /><label htmlFor="scene-voice">NARRATION / VOICEOVER SCRIPT</label><textarea id="scene-voice" rows="4" value={scenes[active]?.voice || ''} onChange={e => updateScene('voice', e.target.value)} placeholder="Write what the narrator should say in this scene..." /><p className="field-note">Edits save automatically. WebM export renders your storyboard as an animated video with on-screen narration text. Voice audio and MP4 export are not available yet.</p></div>
+            <div className="scene-fields"><label htmlFor="scene-title">SCENE TITLE</label><input id="scene-title" value={scenes[active]?.title || ''} onChange={e => updateScene('title', e.target.value)} /><div className="voice-label"><label htmlFor="scene-voice">NARRATION / VOICEOVER SCRIPT</label><button type="button" className="voice-preview" onClick={toggleSpeech}>{speechPlaying ? <VolumeX /> : <Volume2 />}{speechPlaying ? "Stop voice" : "Listen to voice"}</button></div><textarea id="scene-voice" rows="4" value={scenes[active]?.voice || ''} onChange={e => updateScene('voice', e.target.value)} placeholder="Write what the narrator should say in this scene..." /><p className="field-note">Edits save automatically. Listen to voice uses your browser speech engine. WebM export still contains on-screen narration text only; recorded voice audio and MP4 export are not available yet.</p></div>
           </div>
         </section>}
         <div className="foot">HIR AI · Independent tools for visual storytelling.</div>
