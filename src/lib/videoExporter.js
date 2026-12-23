@@ -52,7 +52,7 @@ function drawFrame(ctx, scene, index, progress, elapsed, width, height) {
   ctx.fillText('HIR AI  ·  VISUAL STORYTELLING', left, height - 20 * scale);
 }
 
-export async function exportStoryboard(scenes, format, onProgress = () => {}) {
+export async function exportStoryboard(scenes, format, onProgress = () => {}, audioFiles = []) {
   if (!Array.isArray(scenes) || !scenes.length) throw new Error('Create a storyboard before exporting.');
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error('Video recording is not supported in this browser. Try a recent desktop version of Chrome or Edge.');
   const canvas = document.createElement('canvas');
@@ -60,7 +60,20 @@ export async function exportStoryboard(scenes, format, onProgress = () => {}) {
   canvas.height = format === '9:16' ? 1280 : 720;
   const ctx = canvas.getContext('2d');
   const stream = canvas.captureStream(30);
-  const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type => MediaRecorder.isTypeSupported(type));
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  let audioContext = null;
+  let audioElement = null;
+  const audioUrls = [];
+  if (AudioContextClass && audioFiles.some(Boolean)) {
+    audioContext = new AudioContextClass();
+    await audioContext.resume();
+    const destination = audioContext.createMediaStreamDestination();
+    audioElement = new Audio();
+    const source = audioContext.createMediaElementSource(audioElement);
+    source.connect(destination);
+    destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+  }
+  const mime = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type => MediaRecorder.isTypeSupported(type));
   if (!mime) { stream.getTracks().forEach(track => track.stop()); throw new Error('This browser cannot encode WebM video.'); }
   const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
   const chunks = [];
@@ -72,7 +85,17 @@ export async function exportStoryboard(scenes, format, onProgress = () => {}) {
   recorder.start(250);
   try {
     for (let i = 0; i < scenes.length; i++) {
-      const duration = Math.max(3, Math.min(20, Number(scenes[i].seconds) || 5));
+      let audioDuration = 0;
+      if (audioElement) {
+        audioElement.pause(); audioElement.removeAttribute('src'); audioElement.load();
+        if (audioFiles[i]) {
+          const audioUrl = URL.createObjectURL(audioFiles[i]); audioUrls.push(audioUrl); audioElement.src = audioUrl;
+          await new Promise((resolve, reject) => { audioElement.onloadedmetadata = resolve; audioElement.onerror = () => reject(new Error('Could not load a narration audio file.')); audioElement.load(); });
+          audioDuration = Number.isFinite(audioElement.duration) ? audioElement.duration : 0;
+          audioElement.currentTime = 0; await audioElement.play();
+        }
+      }
+      const duration = Math.max(3, Math.min(20, Number(scenes[i].seconds) || 5), audioDuration);
       const start = performance.now();
       while (true) {
         const elapsed = (performance.now() - start) / 1000;
@@ -92,6 +115,9 @@ export async function exportStoryboard(scenes, format, onProgress = () => {}) {
     await finished.catch(() => {});
     throw error;
   } finally {
+    if (audioElement) { audioElement.pause(); audioElement.removeAttribute('src'); }
+    audioUrls.forEach(url => URL.revokeObjectURL(url));
+    if (audioContext) await audioContext.close().catch(() => {});
     stream.getTracks().forEach(track => track.stop());
     canvas.width = 1; canvas.height = 1;
   }
