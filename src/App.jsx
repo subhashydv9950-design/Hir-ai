@@ -4,6 +4,7 @@ import { planScenes } from './lib/scenePlanner';
 import SceneCanvas from './components/SceneCanvas';
 import { exportStoryboard } from './lib/videoExporter';
 import { parseProjectFile, restoreWorkspace } from './lib/projectIO';
+import { loadSceneAudio, saveSceneAudio } from './lib/audioStorage';
 
 const STORAGE_KEY = 'hir-ai-workspace-v1';
 function loadWorkspace() {
@@ -27,6 +28,7 @@ export default function App() {
   const [exportProgress, setExportProgress] = useState(0);
   const [speechPlaying, setSpeechPlaying] = useState(false);
   const [audioFiles, setAudioFiles] = useState([]);
+  const [audioReady, setAudioReady] = useState(false);
   const importInput = useRef(null);
   const duration = useMemo(() => scenes.reduce((n, s) => n + Number(s.seconds || 0), 0), [scenes]);
 
@@ -46,6 +48,18 @@ export default function App() {
   }, [active]);
 
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadSceneAudio().then(files => { if (!cancelled) setAudioFiles(files); })
+      .catch(() => { /* Audio storage may be unavailable in private browsing. */ })
+      .finally(() => { if (!cancelled) setAudioReady(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (audioReady) saveSceneAudio(audioFiles).catch(() => { /* The editor remains usable if IndexedDB is unavailable. */ });
+  }, [audioFiles, audioReady]);
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ topic, format, scenes, active, projects })); }
@@ -189,7 +203,7 @@ export default function App() {
           <div className="timeline"><div className="timeline-head"><b>Scene timing</b><span>{duration}s total</span></div><div className="timeline-track">{scenes.map((scene, i) => <button key={i} onClick={() => { setIsPlaying(false); setActive(i); }} className={active === i ? 'timeline-segment current' : 'timeline-segment'} style={{ flex: scene.seconds }} title={scene.title}><span>{i + 1}</span></button>)}</div>
             <div className="duration-control"><label htmlFor="scene-duration">SCENE {active + 1} DURATION</label><input id="scene-duration" type="range" min="3" max="20" value={scenes[active]?.seconds || 5} onChange={e => updateScene('seconds', e.target.value)} /><b>{scenes[active]?.seconds || 5} sec</b></div>
             <div className="scene-fields"><label htmlFor="scene-title">SCENE TITLE</label><input id="scene-title" value={scenes[active]?.title || ''} onChange={e => updateScene('title', e.target.value)} /><div className="voice-label"><label htmlFor="scene-voice">NARRATION / VOICEOVER SCRIPT</label><button type="button" className="voice-preview" onClick={toggleSpeech}>{speechPlaying ? <VolumeX /> : <Volume2 />}{speechPlaying ? "Stop voice" : "Listen to voice"}</button></div><textarea id="scene-voice" rows="4" value={scenes[active]?.voice || ''} onChange={e => updateScene('voice', e.target.value)} placeholder="Write what the narrator should say in this scene..." />
-            <div className="audio-upload"><label htmlFor="scene-audio">SCENE NARRATION AUDIO</label><input id="scene-audio" type="file" accept="audio/*" onChange={e => setAudioFiles(items => { const next = [...items]; next[active] = e.target.files?.[0] || null; return next; })} /><small>{audioFiles[active]?.name || 'Optional audio recording, included in WebM export.'}</small>{audioFiles[active] && <button type="button" onClick={() => setAudioFiles(items => { const next = [...items]; next[active] = null; return next; })}>Remove audio</button>}</div><p className="field-note">Edits save automatically. Listen to voice uses your browser speech engine. Optional uploaded audio is mixed into WebM export. MP4 export is not available yet.</p></div>
+            <div className="audio-upload"><label htmlFor="scene-audio">SCENE NARRATION AUDIO</label><input id="scene-audio" type="file" accept="audio/*" onChange={e => setAudioFiles(items => { const next = [...items]; next[active] = e.target.files?.[0] || null; return next; })} /><small>{audioFiles[active]?.name || 'Optional audio, saved in this browser and included in WebM export.'}</small>{audioFiles[active] && <button type="button" onClick={() => setAudioFiles(items => { const next = [...items]; next[active] = null; return next; })}>Remove audio</button>}</div><p className="field-note">Edits save automatically. Listen to voice uses your browser speech engine. Uploaded audio is saved locally with IndexedDB and mixed into WebM export. MP4 export is not available yet.</p></div>
           </div>
         </section>}
         <div className="foot">HIR AI · Independent tools for visual storytelling.</div>
