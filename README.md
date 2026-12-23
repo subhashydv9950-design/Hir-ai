@@ -14,7 +14,11 @@ An independent workspace for planning animated explainer videos.
 - Responsive creative workspace and project starter.
 - Topic-to-scene outline generator (local deterministic demo, not a hosted AI model).
 - Animated Three.js scene preview with orbiting geometry and lighting.
-- Scene selection and editable scene durations on a simple timing track.
+- Scene selection, editable titles and narration scripts, and adjustable durations.
+- Browser autosave for the current workspace.
+- Import and export project files as portable JSON.
+- Distinct animated geometry for different scene previews.
+- GitHub Actions production-build check.
 - Landscape (16:9) and portrait (9:16) project format selection.
 
 ## Not implemented yet
