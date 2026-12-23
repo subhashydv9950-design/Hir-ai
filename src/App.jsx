@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, Pause, SkipBack, SkipForward, ArrowRight, CheckCircle2, Download, Upload, Volume2, VolumeX } from 'lucide-react';
+import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, Pause, SkipBack, SkipForward, ArrowRight, CheckCircle2, Download, Upload, Volume2, VolumeX, Copy, Trash2 } from 'lucide-react';
 import { planScenes } from './lib/scenePlanner';
 import SceneCanvas from './components/SceneCanvas';
 import { exportStoryboard } from './lib/videoExporter';
@@ -63,6 +63,23 @@ export default function App() {
     utterance.onerror = () => setSpeechPlaying(false);
     setSpeechPlaying(true);
     window.speechSynthesis.speak(utterance);
+  }
+
+  function duplicateScene() {
+    if (scenes.length >= 20) { window.alert('A project can contain up to 20 scenes.'); return; }
+    const copy = { ...scenes[active], title: scenes[active].title + ' (copy)' };
+    setScenes(items => [...items.slice(0, active + 1), copy, ...items.slice(active + 1)]);
+    setActive(index => index + 1);
+    setIsPlaying(false);
+  }
+
+  function deleteScene() {
+    if (scenes.length <= 1) { window.alert('Keep at least one scene in your project.'); return; }
+    setScenes(items => items.filter((_, index) => index !== active));
+    setActive(index => Math.max(0, Math.min(index, scenes.length - 2)));
+    setIsPlaying(false);
+    window.speechSynthesis?.cancel();
+    setSpeechPlaying(false);
   }
 
   function updateScene(field, value) {
@@ -145,7 +162,7 @@ export default function App() {
         <section className="metrics"><div><small>PROJECTS</small><b>{projects.length.toString().padStart(2, '0')}</b><span>In your workspace</span></div><div><small>SCENE PLANNER</small><b>Ready</b><span>Local demo mode</span></div><div><small>VIDEO FORMATS</small><b>2</b><span>Landscape and portrait</span></div></section>
         <section className="projects"><div className="section-title"><div><h3>Recent projects</h3><p>Continue shaping your ideas.</p></div><button onClick={() => setShow(true)}>New project <ArrowRight /></button></div><div className="project-grid">{projects.slice(0, 3).map((p, i) => <button className="project" key={p} onClick={() => { setTopic(p); setScenes(planScenes(p)); setActive(0); setShow(false); }}><div className={'thumb t' + i}><span>{['◌', '◈', '∑'][i]}</span><small>16:9</small></div><b>{p}</b><small>Saved project</small></button>)}</div></section>
         {scenes.length > 0 && <section className="planner">
-          <div className="section-title"><div><h3>Scene editor</h3><p>{scenes.length} scenes · about {duration} seconds</p></div><div className="project-actions"><button onClick={() => importInput.current?.click()}><Upload /> Import</button><button onClick={exportProject}><Download /> Project JSON</button><button onClick={downloadVideo} disabled={exporting}><Film /> {exporting ? `Rendering ${exportProgress}%` : 'Export WebM'}</button><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={importProject} /></div></div>
+          <div className="section-title"><div><h3>Scene editor</h3><p>{scenes.length} scenes · about {duration} seconds</p></div><div className="project-actions"><button onClick={() => importInput.current?.click()}><Upload /> Import</button><button onClick={exportProject}><Download /> Project JSON</button><button onClick={downloadVideo} disabled={exporting}><Film /> {exporting ? `Rendering ${exportProgress}%` : 'Export WebM'}</button><button onClick={duplicateScene} disabled={scenes.length >= 20}><Copy /> Duplicate scene</button><button onClick={deleteScene} disabled={scenes.length <= 1}><Trash2 /> Delete scene</button><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={importProject} /></div></div>
           <div className="playback-bar"><div><b>Scene playback</b><small>{isPlaying ? `Playing scene ${active + 1} of ${scenes.length}` : 'Preview your storyboard in sequence'}</small></div><div className="playback-controls"><button title="Previous scene" onClick={() => { setIsPlaying(false); setActive(i => Math.max(0, i - 1)); }} disabled={active === 0}><SkipBack /></button><button className="play-toggle" onClick={() => { if (active === scenes.length - 1 && !isPlaying) setActive(0); setIsPlaying(value => !value); }}>{isPlaying ? <Pause /> : <Play />}{isPlaying ? 'Pause' : 'Play all'}</button><button title="Next scene" onClick={() => { setIsPlaying(false); setActive(i => Math.min(scenes.length - 1, i + 1)); }} disabled={active === scenes.length - 1}><SkipForward /></button></div></div><div className="scene-layout">
             <div className="scene-list">{scenes.map((s, i) => <button className={active === i ? 'scene active' : 'scene'} onClick={() => { setIsPlaying(false); setActive(i); }} key={i}><span>{String(i + 1).padStart(2, '0')}</span><div><b>{s.title}</b><small>{s.seconds}s · {s.visual}</small></div></button>)}</div>
             <div className="preview"><small>HIR AI · LIVE 3D SCENE {active + 1}</small><SceneCanvas sceneIndex={active} format={format} /><h3>{scenes[active].title}</h3><p>{scenes[active].voice}</p><footer>Interactive Three.js preview <span>{format}</span></footer></div>
