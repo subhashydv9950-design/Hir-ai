@@ -19,12 +19,13 @@ An independent workspace for planning animated explainer videos.
 - Import and export project files as portable JSON.
 - Distinct animated geometry for different scene previews.
 - Storyboard playback controls with automatic scene advancement based on each scene's duration, plus previous/next navigation.
+- Browser-based animated storyboard export to WebM at 1280×720 (16:9) or 720×1280 (9:16), with per-scene progress.
 - GitHub Actions production-build check.
 - Landscape (16:9) and portrait (9:16) project format selection.
 
 ## Not implemented yet
 
-Hosted AI script generation, text-to-speech, a full multi-track editor, automated video rendering, and MP4 export are future work. The 3D preview is a live browser scene, not an exported video.
+Hosted AI script generation, text-to-speech, voice audio, advanced multi-track editing, and MP4 export are future work. WebM export currently creates a silent animated storyboard with narration text on screen. The interactive Three.js preview remains a live browser scene.
 
 ## Independence and licenses
 
