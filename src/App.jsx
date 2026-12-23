@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, ArrowRight, CheckCircle2, Download, Upload } from 'lucide-react';
 import { planScenes } from './lib/scenePlanner';
 import SceneCanvas from './components/SceneCanvas';
 
@@ -20,6 +20,7 @@ export default function App() {
   const [active, setActive] = useState(Math.min(initial.active || 0, Math.max(0, initial.scenes.length - 1)));
   const [projects, setProjects] = useState(initial.projects);
   const [show, setShow] = useState(false);
+  const importInput = useRef(null);
   const duration = useMemo(() => scenes.reduce((n, s) => n + Number(s.seconds || 0), 0), [scenes]);
 
   useEffect(() => {
@@ -30,6 +31,33 @@ export default function App() {
   function updateScene(field, value) {
     setScenes(items => items.map((item, i) => i === active ? { ...item, [field]: field === 'seconds' ? Number(value) : value } : item));
   }
+
+  function exportProject() {
+    const data = { app: 'HIR AI', version: 1, exportedAt: new Date().toISOString(), topic, format, scenes };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = (topic.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'hir-ai-project') + '.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+  async function importProject(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.app !== 'HIR AI' || !Array.isArray(data.scenes) || !data.scenes.every(scene => typeof scene.title === 'string' && typeof scene.voice === 'string' && Number.isFinite(Number(scene.seconds)))) throw new Error('Invalid project file');
+      setTopic(typeof data.topic === 'string' ? data.topic : 'Imported project');
+      setFormat(data.format === '9:16' ? '9:16' : '16:9');
+      setScenes(data.scenes.map(scene => ({ ...scene, seconds: Math.min(20, Math.max(3, Number(scene.seconds))) })));
+      setActive(0);
+      setProjects(items => [typeof data.topic === 'string' && data.topic.trim() ? data.topic.trim() : 'Imported project', ...items].slice(0, 12));
+    } catch {
+      window.alert('This file is not a valid HIR AI project.');
+    } finally { event.target.value = ''; }
+  }
+
   function generate() {
     if (!topic.trim()) return;
     setScenes(planScenes(topic));
@@ -56,7 +84,7 @@ export default function App() {
         <section className="metrics"><div><small>PROJECTS</small><b>{projects.length.toString().padStart(2, '0')}</b><span>In your workspace</span></div><div><small>SCENE PLANNER</small><b>Ready</b><span>Local demo mode</span></div><div><small>VIDEO FORMATS</small><b>2</b><span>Landscape and portrait</span></div></section>
         <section className="projects"><div className="section-title"><div><h3>Recent projects</h3><p>Continue shaping your ideas.</p></div><button onClick={() => setShow(true)}>New project <ArrowRight /></button></div><div className="project-grid">{projects.slice(0, 3).map((p, i) => <button className="project" key={p} onClick={() => { setTopic(p); setScenes(planScenes(p)); setActive(0); setShow(false); }}><div className={'thumb t' + i}><span>{['◌', '◈', '∑'][i]}</span><small>16:9</small></div><b>{p}</b><small>Saved project</small></button>)}</div></section>
         {scenes.length > 0 && <section className="planner">
-          <div className="section-title"><div><h3>Scene editor</h3><p>{scenes.length} scenes · about {duration} seconds</p></div><span className="tag">LOCAL PROJECT</span></div>
+          <div className="section-title"><div><h3>Scene editor</h3><p>{scenes.length} scenes · about {duration} seconds</p></div><div className="project-actions"><button onClick={() => importInput.current?.click()}><Upload /> Import</button><button onClick={exportProject}><Download /> Export JSON</button><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={importProject} /></div></div>
           <div className="scene-layout">
             <div className="scene-list">{scenes.map((s, i) => <button className={active === i ? 'scene active' : 'scene'} onClick={() => setActive(i)} key={i}><span>{String(i + 1).padStart(2, '0')}</span><div><b>{s.title}</b><small>{s.seconds}s · {s.visual}</small></div></button>)}</div>
             <div className="preview"><small>HIR AI · LIVE 3D SCENE {active + 1}</small><SceneCanvas sceneIndex={active} format={format} /><h3>{scenes[active].title}</h3><p>{scenes[active].voice}</p><footer>Interactive Three.js preview <span>{format}</span></footer></div>
