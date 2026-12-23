@@ -4,7 +4,7 @@ An independent workspace for planning animated explainer videos.
 
 ## Run locally
 
-Run `npm test` to execute the scene planner unit tests.
+Run `npm test` to execute the scene planner, project import, and workspace recovery unit tests.
 
 1. Install Node.js 20 or newer.
 2. Run `npm install`.
