@@ -26,6 +26,7 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [speechPlaying, setSpeechPlaying] = useState(false);
+  const [audioFiles, setAudioFiles] = useState([]);
   const importInput = useRef(null);
   const duration = useMemo(() => scenes.reduce((n, s) => n + Number(s.seconds || 0), 0), [scenes]);
 
@@ -70,6 +71,7 @@ export default function App() {
     if (scenes.length >= 20) { window.alert('A project can contain up to 20 scenes.'); return; }
     const copy = { ...scenes[active], title: scenes[active].title + ' (copy)' };
     setScenes(items => [...items.slice(0, active + 1), copy, ...items.slice(active + 1)]);
+    setAudioFiles(items => [...items.slice(0, active + 1), items[active] || null, ...items.slice(active + 1)]);
     setActive(index => index + 1);
     setIsPlaying(false);
   }
@@ -77,6 +79,7 @@ export default function App() {
   function deleteScene() {
     if (scenes.length <= 1) { window.alert('Keep at least one scene in your project.'); return; }
     setScenes(items => items.filter((_, index) => index !== active));
+    setAudioFiles(items => items.filter((_, index) => index !== active));
     setActive(index => Math.max(0, Math.min(index, scenes.length - 2)));
     setIsPlaying(false);
     window.speechSynthesis?.cancel();
@@ -91,6 +94,7 @@ export default function App() {
       [next[active], next[target]] = [next[target], next[active]];
       return next;
     });
+    setAudioFiles(items => { const next = [...items]; [next[active], next[target]] = [next[target], next[active]]; return next; });
     setActive(target);
     setIsPlaying(false);
   }
@@ -117,6 +121,7 @@ export default function App() {
       setTopic(project.topic);
       setFormat(project.format);
       setScenes(project.scenes);
+      setAudioFiles([]);
       setActive(0);
       setIsPlaying(false);
       setProjects(items => [project.topic.trim() || 'Imported project', ...items].slice(0, 12));
@@ -134,7 +139,7 @@ export default function App() {
       let last = -1;
       const blob = await exportStoryboard(scenes, format, ({ percent }) => {
         if (percent !== last) { last = percent; setExportProgress(percent); }
-      });
+      }, audioFiles);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -152,6 +157,7 @@ export default function App() {
     if (!topic.trim()) return;
     setIsPlaying(false);
     setScenes(planScenes(topic));
+    setAudioFiles([]);
     setProjects(items => [topic.trim(), ...items.filter(item => item !== topic.trim())].slice(0, 12));
     setActive(0);
     setShow(false);
@@ -182,7 +188,8 @@ export default function App() {
           </div>
           <div className="timeline"><div className="timeline-head"><b>Scene timing</b><span>{duration}s total</span></div><div className="timeline-track">{scenes.map((scene, i) => <button key={i} onClick={() => { setIsPlaying(false); setActive(i); }} className={active === i ? 'timeline-segment current' : 'timeline-segment'} style={{ flex: scene.seconds }} title={scene.title}><span>{i + 1}</span></button>)}</div>
             <div className="duration-control"><label htmlFor="scene-duration">SCENE {active + 1} DURATION</label><input id="scene-duration" type="range" min="3" max="20" value={scenes[active]?.seconds || 5} onChange={e => updateScene('seconds', e.target.value)} /><b>{scenes[active]?.seconds || 5} sec</b></div>
-            <div className="scene-fields"><label htmlFor="scene-title">SCENE TITLE</label><input id="scene-title" value={scenes[active]?.title || ''} onChange={e => updateScene('title', e.target.value)} /><div className="voice-label"><label htmlFor="scene-voice">NARRATION / VOICEOVER SCRIPT</label><button type="button" className="voice-preview" onClick={toggleSpeech}>{speechPlaying ? <VolumeX /> : <Volume2 />}{speechPlaying ? "Stop voice" : "Listen to voice"}</button></div><textarea id="scene-voice" rows="4" value={scenes[active]?.voice || ''} onChange={e => updateScene('voice', e.target.value)} placeholder="Write what the narrator should say in this scene..." /><p className="field-note">Edits save automatically. Listen to voice uses your browser speech engine. WebM export still contains on-screen narration text only; recorded voice audio and MP4 export are not available yet.</p></div>
+            <div className="scene-fields"><label htmlFor="scene-title">SCENE TITLE</label><input id="scene-title" value={scenes[active]?.title || ''} onChange={e => updateScene('title', e.target.value)} /><div className="voice-label"><label htmlFor="scene-voice">NARRATION / VOICEOVER SCRIPT</label><button type="button" className="voice-preview" onClick={toggleSpeech}>{speechPlaying ? <VolumeX /> : <Volume2 />}{speechPlaying ? "Stop voice" : "Listen to voice"}</button></div><textarea id="scene-voice" rows="4" value={scenes[active]?.voice || ''} onChange={e => updateScene('voice', e.target.value)} placeholder="Write what the narrator should say in this scene..." />
+            <div className="audio-upload"><label htmlFor="scene-audio">SCENE NARRATION AUDIO</label><input id="scene-audio" type="file" accept="audio/*" onChange={e => setAudioFiles(items => { const next = [...items]; next[active] = e.target.files?.[0] || null; return next; })} /><small>{audioFiles[active]?.name || 'Optional audio recording, included in WebM export.'}</small>{audioFiles[active] && <button type="button" onClick={() => setAudioFiles(items => { const next = [...items]; next[active] = null; return next; })}>Remove audio</button>}</div><p className="field-note">Edits save automatically. Listen to voice uses your browser speech engine. Optional uploaded audio is mixed into WebM export. MP4 export is not available yet.</p></div>
           </div>
         </section>}
         <div className="foot">HIR AI · Independent tools for visual storytelling.</div>
