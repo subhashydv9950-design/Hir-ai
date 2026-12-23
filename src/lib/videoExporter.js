@@ -4,7 +4,7 @@ function roundedRect(ctx, x, y, w, h, r) {
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
 }
 function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
-  const words = String(text || '').split(/\\s+/); let line = ''; let lines = 0;
+  const words = String(text || '').split(/\s+/); let line = ''; let lines = 0;
   for (const word of words) {
     const next = line ? line + ' ' + word : word;
     if (ctx.measureText(next).width > maxWidth && line) {
