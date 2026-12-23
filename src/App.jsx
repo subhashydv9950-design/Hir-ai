@@ -51,13 +51,13 @@ export default function App() {
   }, [topic, format, scenes, active, projects]);
 
   function toggleSpeech() {
-    if (!(\'speechSynthesis\' in window)) { window.alert(\'Speech playback is not supported in this browser.\'); return; }
+    if (!('speechSynthesis' in window)) { window.alert('Speech playback is not supported in this browser.'); return; }
     if (speechPlaying) { window.speechSynthesis.cancel(); setSpeechPlaying(false); return; }
     const text = scenes[active]?.voice?.trim();
     if (!text) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = /[\\u0900-\\u097F]/.test(text) ? \'hi-IN\' : \'en-IN\';
+    utterance.lang = /[\u0900-\u097F]/.test(text) ? 'hi-IN' : 'en-IN';
     utterance.rate = 0.95;
     utterance.onend = () => setSpeechPlaying(false);
     utterance.onerror = () => setSpeechPlaying(false);
