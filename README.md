@@ -17,7 +17,7 @@ Run `npm test` to execute the scene planner, project import, and workspace recov
 - Topic-to-scene outline generator (local deterministic demo, not a hosted AI model).
 - Animated Three.js scene preview with orbiting geometry and lighting.
 - Scene selection, editable titles and narration scripts, and adjustable durations.
-- Browser autosave for the current workspace.
+- Browser autosave for the current workspace, with uploaded scene narration audio persisted separately in IndexedDB.
 - Import and export project files as portable JSON.
 - Distinct animated geometry for different scene previews.
 - Storyboard playback controls with automatic scene advancement based on each scene's duration, plus previous/next navigation.
@@ -27,7 +27,7 @@ Run `npm test` to execute the scene planner, project import, and workspace recov
 
 ## Not implemented yet
 
-Hosted AI script generation, advanced multi-track editing, and MP4 export are future work. The editor includes browser-based narration playback using the device's available speech voices. Users can optionally upload a separate audio recording for each scene; uploaded recordings are mixed into WebM export. The interactive Three.js preview remains a live browser scene.
+Hosted AI script generation, advanced multi-track editing, and MP4 export are future work. The editor includes browser-based narration playback using the device's available speech voices. Users can optionally upload a separate audio recording for each scene; recordings are persisted in browser IndexedDB across sessions and mixed into WebM export. Browser storage can be cleared by the browser or unavailable in private browsing. The interactive Three.js preview remains a live browser scene.
 
 ## Independence and licenses
 
