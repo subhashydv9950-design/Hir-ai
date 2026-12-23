@@ -12,3 +12,5 @@
 .project-actions button:disabled{opacity:.55;cursor:wait}.project-actions button:disabled:hover{border-color:#3a3f52;background:#171b29}
 
 .voice-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 8px}.voice-label label{margin:0}.voice-preview{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid #514778;border-radius:7px;background:#24213a;color:#d7ceff;font-size:10px;cursor:pointer}.voice-preview svg{width:14px;height:14px}.voice-preview:hover{background:#332c50}
+
+.audio-upload{display:grid;gap:8px;margin-top:18px;padding:14px;border:1px solid #34384a;border-radius:12px;background:rgba(255,255,255,.025)}.audio-upload label{font-size:11px;font-weight:700;letter-spacing:.08em;color:#aeb2c8}.audio-upload input{max-width:100%;font-size:12px}.audio-upload small{color:#aeb2c8;overflow-wrap:anywhere}.audio-upload button{justify-self:start;border:0;background:transparent;color:#c2b4ff;cursor:pointer;padding:4px 0}
