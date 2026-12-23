@@ -1,0 +1,40 @@
+name: Copy upstream project into HIR AI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  copy-upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out HIR AI
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Copy the complete upstream repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/doorlessai/explainer-video.git /tmp/upstream
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/workflows/copy-upstream.yml' \
+            /tmp/upstream/ ./
+
+      - name: Commit and push copied source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to copy."
+            exit 0
+          fi
+          git commit -m "Copy upstream explainer-video project into HIR AI"
+          git push
