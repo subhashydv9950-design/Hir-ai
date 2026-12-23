@@ -52,6 +52,13 @@ function drawFrame(ctx, scene, index, progress, elapsed, width, height) {
   ctx.fillText('HIR AI  ·  VISUAL STORYTELLING', left, height - 20 * scale);
 }
 
+export function chooseVideoMimeType(isSupported, includeAudio = false) {
+  const candidates = includeAudio
+    ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus']
+    : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  return candidates.find(type => isSupported(type)) || null;
+}
+
 export async function exportStoryboard(scenes, format, onProgress = () => {}, audioFiles = []) {
   if (!Array.isArray(scenes) || !scenes.length) throw new Error('Create a storyboard before exporting.');
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error('Video recording is not supported in this browser. Try a recent desktop version of Chrome or Edge.');
@@ -79,10 +86,7 @@ export async function exportStoryboard(scenes, format, onProgress = () => {}, au
       source.connect(destination);
       destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
     }
-    const types = hasAudio
-      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']
-      : ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
-    const mime = types.find(type => MediaRecorder.isTypeSupported(type));
+    const mime = chooseVideoMimeType(type => MediaRecorder.isTypeSupported(type), hasAudio);
     if (!mime) throw new Error(hasAudio ? 'This browser cannot export WebM with narration audio. Try a recent desktop version of Chrome or Edge.' : 'This browser cannot encode WebM video.');
     recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
     const chunks = [];
