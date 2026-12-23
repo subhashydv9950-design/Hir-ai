@@ -4,7 +4,7 @@ function roundedRect(ctx, x, y, w, h, r) {
   ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill();
 }
 function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 4) {
-  const words = String(text || '').split(/\s+/); let line = ''; let lines = 0;
+  const words = String(text || '').split(/\\s+/); let line = ''; let lines = 0;
   for (const word of words) {
     const next = line ? line + ' ' + word : word;
     if (ctx.measureText(next).width > maxWidth && line) {
@@ -55,44 +55,58 @@ function drawFrame(ctx, scene, index, progress, elapsed, width, height) {
 export async function exportStoryboard(scenes, format, onProgress = () => {}, audioFiles = []) {
   if (!Array.isArray(scenes) || !scenes.length) throw new Error('Create a storyboard before exporting.');
   if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) throw new Error('Video recording is not supported in this browser. Try a recent desktop version of Chrome or Edge.');
+  const files = Array.isArray(audioFiles) ? audioFiles : [];
+  const hasAudio = files.some(Boolean);
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (hasAudio && !AudioContextClass) throw new Error('This browser cannot mix uploaded narration audio into the video.');
   const canvas = document.createElement('canvas');
   canvas.width = format === '9:16' ? 720 : 1280;
   canvas.height = format === '9:16' ? 1280 : 720;
   const ctx = canvas.getContext('2d');
   const stream = canvas.captureStream(30);
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   let audioContext = null;
   let audioElement = null;
   const audioUrls = [];
-  if (AudioContextClass && audioFiles.some(Boolean)) {
-    audioContext = new AudioContextClass();
-    await audioContext.resume();
-    const destination = audioContext.createMediaStreamDestination();
-    audioElement = new Audio();
-    const source = audioContext.createMediaElementSource(audioElement);
-    source.connect(destination);
-    destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
-  }
-  const mime = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type => MediaRecorder.isTypeSupported(type));
-  if (!mime) { stream.getTracks().forEach(track => track.stop()); throw new Error('This browser cannot encode WebM video.'); }
-  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
-  const chunks = [];
-  recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-  const finished = new Promise((resolve, reject) => {
-    recorder.onerror = () => reject(new Error('Video recording failed.'));
-    recorder.onstop = () => resolve(new Blob(chunks, { type: mime }));
-  });
-  recorder.start(250);
+  let recorder = null;
+  let finished = null;
   try {
+    if (hasAudio) {
+      audioContext = new AudioContextClass();
+      await audioContext.resume();
+      const destination = audioContext.createMediaStreamDestination();
+      audioElement = new Audio();
+      const source = audioContext.createMediaElementSource(audioElement);
+      source.connect(destination);
+      destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+    }
+    const types = hasAudio
+      ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']
+      : ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+    const mime = types.find(type => MediaRecorder.isTypeSupported(type));
+    if (!mime) throw new Error(hasAudio ? 'This browser cannot export WebM with narration audio. Try a recent desktop version of Chrome or Edge.' : 'This browser cannot encode WebM video.');
+    recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
+    const chunks = [];
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    finished = new Promise((resolve, reject) => {
+      recorder.onerror = () => reject(new Error('Video recording failed.'));
+      recorder.onstop = () => resolve(new Blob(chunks, { type: mime }));
+    });
+    recorder.start(250);
     for (let i = 0; i < scenes.length; i++) {
       let audioDuration = 0;
       if (audioElement) {
         audioElement.pause(); audioElement.removeAttribute('src'); audioElement.load();
-        if (audioFiles[i]) {
-          const audioUrl = URL.createObjectURL(audioFiles[i]); audioUrls.push(audioUrl); audioElement.src = audioUrl;
-          await new Promise((resolve, reject) => { audioElement.onloadedmetadata = resolve; audioElement.onerror = () => reject(new Error('Could not load a narration audio file.')); audioElement.load(); });
+        if (files[i]) {
+          const audioUrl = URL.createObjectURL(files[i]); audioUrls.push(audioUrl);
+          await new Promise((resolve, reject) => {
+            audioElement.onloadedmetadata = resolve;
+            audioElement.onerror = () => reject(new Error('Could not load a narration audio file for scene ' + (i + 1) + '.'));
+            audioElement.src = audioUrl;
+            audioElement.load();
+          });
           audioDuration = Number.isFinite(audioElement.duration) ? audioElement.duration : 0;
-          audioElement.currentTime = 0; await audioElement.play();
+          audioElement.currentTime = 0;
+          await audioElement.play();
         }
       }
       const duration = Math.max(3, Math.min(20, Number(scenes[i].seconds) || 5), audioDuration);
@@ -111,8 +125,8 @@ export async function exportStoryboard(scenes, format, onProgress = () => {}, au
     if (!blob.size) throw new Error('The exported video was empty. Please try again.');
     return blob;
   } catch (error) {
-    if (recorder.state !== 'inactive') recorder.stop();
-    await finished.catch(() => {});
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    if (finished) await finished.catch(() => {});
     throw error;
   } finally {
     if (audioElement) { audioElement.pause(); audioElement.removeAttribute('src'); }
