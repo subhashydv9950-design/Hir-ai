@@ -27,7 +27,7 @@ Run `npm test` to execute the scene planner unit tests.
 
 ## Not implemented yet
 
-Hosted AI script generation, text-to-speech, voice audio, advanced multi-track editing, and MP4 export are future work. WebM export currently creates a silent animated storyboard with narration text on screen. The interactive Three.js preview remains a live browser scene.
+Hosted AI script generation, recorded voice audio in exported videos, advanced multi-track editing, and MP4 export are future work. The editor includes browser-based narration playback using the device's available speech voices. WebM export currently creates a silent animated storyboard with narration text on screen. The interactive Three.js preview remains a live browser scene.
 
 ## Independence and licenses
 
