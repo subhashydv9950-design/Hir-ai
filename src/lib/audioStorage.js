@@ -39,17 +39,27 @@ export async function loadSceneAudio() {
   try {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, 'readonly');
-      const request = transaction.objectStore(STORE_NAME).getAll();
-      request.onsuccess = () => {
-        const records = request.result || [];
-        const files = records.map(record => {
-          if (!record?.blob) return null;
-          if (typeof File !== 'undefined') return new File([record.blob], record.name || 'narration-audio', { type: record.type || record.blob.type });
-          return record.blob;
+      const store = transaction.objectStore(STORE_NAME);
+      const keysRequest = store.getAllKeys();
+      const recordsRequest = store.getAll();
+      let keys;
+      let records;
+      const finish = () => {
+        if (!keys || !records) return;
+        const files = Array(Math.max(-1, ...keys.filter(Number.isInteger)) + 1).fill(null);
+        records.forEach((record, index) => {
+          const key = keys[index];
+          if (!record?.blob || !Number.isInteger(key)) return;
+          files[key] = typeof File !== 'undefined'
+            ? new File([record.blob], record.name || 'narration-audio', { type: record.type || record.blob.type })
+            : record.blob;
         });
         resolve(files);
       };
-      request.onerror = () => reject(request.error || new Error('Could not load narration audio'));
+      keysRequest.onsuccess = () => { keys = keysRequest.result || []; finish(); };
+      recordsRequest.onsuccess = () => { records = recordsRequest.result || []; finish(); };
+      keysRequest.onerror = () => reject(keysRequest.error || new Error('Could not load narration audio keys'));
+      recordsRequest.onerror = () => reject(recordsRequest.error || new Error('Could not load narration audio'));
     });
   } finally {
     db.close();
