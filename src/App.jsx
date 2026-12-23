@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, ArrowRight, CheckCircle2, Download, Upload } from 'lucide-react';
+import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, Pause, SkipBack, SkipForward, ArrowRight, CheckCircle2, Download, Upload } from 'lucide-react';
 import { planScenes } from './lib/scenePlanner';
 import SceneCanvas from './components/SceneCanvas';
 
@@ -20,8 +20,19 @@ export default function App() {
   const [active, setActive] = useState(Math.min(initial.active || 0, Math.max(0, initial.scenes.length - 1)));
   const [projects, setProjects] = useState(initial.projects);
   const [show, setShow] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
   const importInput = useRef(null);
   const duration = useMemo(() => scenes.reduce((n, s) => n + Number(s.seconds || 0), 0), [scenes]);
+
+  useEffect(() => {
+    if (!isPlaying || scenes.length === 0) return undefined;
+    const wait = Math.max(1, Number(scenes[active]?.seconds || 5)) * 1000;
+    const timer = window.setTimeout(() => {
+      if (active >= scenes.length - 1) setIsPlaying(false);
+      else setActive(index => index + 1);
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, active, scenes]);
 
   useEffect(() => {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ topic, format, scenes, active, projects })); }
@@ -60,6 +71,7 @@ export default function App() {
 
   function generate() {
     if (!topic.trim()) return;
+    setIsPlaying(false);
     setScenes(planScenes(topic));
     setProjects(items => [topic.trim(), ...items.filter(item => item !== topic.trim())].slice(0, 12));
     setActive(0);
@@ -85,11 +97,11 @@ export default function App() {
         <section className="projects"><div className="section-title"><div><h3>Recent projects</h3><p>Continue shaping your ideas.</p></div><button onClick={() => setShow(true)}>New project <ArrowRight /></button></div><div className="project-grid">{projects.slice(0, 3).map((p, i) => <button className="project" key={p} onClick={() => { setTopic(p); setScenes(planScenes(p)); setActive(0); setShow(false); }}><div className={'thumb t' + i}><span>{['◌', '◈', '∑'][i]}</span><small>16:9</small></div><b>{p}</b><small>Saved project</small></button>)}</div></section>
         {scenes.length > 0 && <section className="planner">
           <div className="section-title"><div><h3>Scene editor</h3><p>{scenes.length} scenes · about {duration} seconds</p></div><div className="project-actions"><button onClick={() => importInput.current?.click()}><Upload /> Import</button><button onClick={exportProject}><Download /> Export JSON</button><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={importProject} /></div></div>
-          <div className="scene-layout">
-            <div className="scene-list">{scenes.map((s, i) => <button className={active === i ? 'scene active' : 'scene'} onClick={() => setActive(i)} key={i}><span>{String(i + 1).padStart(2, '0')}</span><div><b>{s.title}</b><small>{s.seconds}s · {s.visual}</small></div></button>)}</div>
+          <div className="playback-bar"><div><b>Scene playback</b><small>{isPlaying ? `Playing scene ${active + 1} of ${scenes.length}` : 'Preview your storyboard in sequence'}</small></div><div className="playback-controls"><button title="Previous scene" onClick={() => { setIsPlaying(false); setActive(i => Math.max(0, i - 1)); }} disabled={active === 0}><SkipBack /></button><button className="play-toggle" onClick={() => { if (active === scenes.length - 1 && !isPlaying) setActive(0); setIsPlaying(value => !value); }}>{isPlaying ? <Pause /> : <Play />}{isPlaying ? 'Pause' : 'Play all'}</button><button title="Next scene" onClick={() => { setIsPlaying(false); setActive(i => Math.min(scenes.length - 1, i + 1)); }} disabled={active === scenes.length - 1}><SkipForward /></button></div></div><div className="scene-layout">
+            <div className="scene-list">{scenes.map((s, i) => <button className={active === i ? 'scene active' : 'scene'} onClick={() => { setIsPlaying(false); setActive(i); }} key={i}><span>{String(i + 1).padStart(2, '0')}</span><div><b>{s.title}</b><small>{s.seconds}s · {s.visual}</small></div></button>)}</div>
             <div className="preview"><small>HIR AI · LIVE 3D SCENE {active + 1}</small><SceneCanvas sceneIndex={active} format={format} /><h3>{scenes[active].title}</h3><p>{scenes[active].voice}</p><footer>Interactive Three.js preview <span>{format}</span></footer></div>
           </div>
-          <div className="timeline"><div className="timeline-head"><b>Scene timing</b><span>{duration}s total</span></div><div className="timeline-track">{scenes.map((scene, i) => <button key={i} onClick={() => setActive(i)} className={active === i ? 'timeline-segment current' : 'timeline-segment'} style={{ flex: scene.seconds }} title={scene.title}><span>{i + 1}</span></button>)}</div>
+          <div className="timeline"><div className="timeline-head"><b>Scene timing</b><span>{duration}s total</span></div><div className="timeline-track">{scenes.map((scene, i) => <button key={i} onClick={() => { setIsPlaying(false); setActive(i); }} className={active === i ? 'timeline-segment current' : 'timeline-segment'} style={{ flex: scene.seconds }} title={scene.title}><span>{i + 1}</span></button>)}</div>
             <div className="duration-control"><label htmlFor="scene-duration">SCENE {active + 1} DURATION</label><input id="scene-duration" type="range" min="3" max="20" value={scenes[active]?.seconds || 5} onChange={e => updateScene('seconds', e.target.value)} /><b>{scenes[active]?.seconds || 5} sec</b></div>
             <div className="scene-fields"><label htmlFor="scene-title">SCENE TITLE</label><input id="scene-title" value={scenes[active]?.title || ''} onChange={e => updateScene('title', e.target.value)} /><label htmlFor="scene-voice">NARRATION / VOICEOVER SCRIPT</label><textarea id="scene-voice" rows="4" value={scenes[active]?.voice || ''} onChange={e => updateScene('voice', e.target.value)} placeholder="Write what the narrator should say in this scene..." /><p className="field-note">Changes are saved automatically in this browser. Voice recording and MP4 export are not available yet.</p></div>
           </div>
