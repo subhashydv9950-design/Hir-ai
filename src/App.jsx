@@ -3,15 +3,15 @@ import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, Pause
 import { planScenes } from './lib/scenePlanner';
 import SceneCanvas from './components/SceneCanvas';
 import { exportStoryboard } from './lib/videoExporter';
-import { parseProjectFile } from './lib/projectIO';
+import { parseProjectFile, restoreWorkspace } from './lib/projectIO';
 
 const STORAGE_KEY = 'hir-ai-workspace-v1';
 function loadWorkspace() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved && Array.isArray(saved.projects) && Array.isArray(saved.scenes)) return saved;
-  } catch { /* Ignore invalid or unavailable local data. */ }
-  return { topic: '', format: '16:9', scenes: [], active: 0, projects: ['How does the internet work?', 'The water cycle', 'A beginner guide to statistics'] };
+    return restoreWorkspace(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
+  } catch {
+    return restoreWorkspace(null);
+  }
 }
 
 export default function App() {
