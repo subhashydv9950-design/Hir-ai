@@ -4,10 +4,24 @@ import {load,save,makeId,newConversation,selectConversation,removeConversation,s
 import ModelManager from './ModelManager.jsx';
 import AgentManager from './AgentManager.jsx';
 import SkillManager from './SkillManager.jsx';
-export default function Chat({onBack}){
+import AuthPanel from './AuthPanel.jsx';
+import {createCloudClient} from '../services/cloudClient.js';
+import {uploadLocalConversation} from '../services/cloudSync.js';
+export default function Chat({onBack,authAdapter}){
  const [db,setDb]=useState(load);const [draft,setDraft]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [storageError,setStorageError]=useState(false);const request=useRef(null);
+ const [mode,setMode]=useState('local');const [signedIn,setSignedIn]=useState(false);const [cloudList,setCloudList]=useState([]);const [cloudMessages,setCloudMessages]=useState([]);const [cloudActive,setCloudActive]=useState(null);const [cloudBusy,setCloudBusy]=useState(false);const [cloudStatus,setCloudStatus]=useState('');
+ const cloudEpoch=useRef(0);
  const active=db.chats.find(c=>c.id===db.active)||db.chats[0];const messages=active?.messages||[];const provider=db.provider||'auto';
  useEffect(()=>{setStorageError(!save(db));},[db]);useEffect(()=>()=>request.current?.abort(),[]);
+ async function refreshCloud(){
+ if(!authAdapter)return;const epoch=cloudEpoch.current;setCloudBusy(true);
+ try{const client=createCloudClient(()=>authAdapter.getAccessToken());const data=await client.list();if(epoch===cloudEpoch.current){setCloudList(data.conversations);setSignedIn(true);}}
+ catch{if(epoch===cloudEpoch.current){setSignedIn(false);setCloudStatus('Cloud session unavailable. Local chat is still available.');}}
+ finally{if(epoch===cloudEpoch.current)setCloudBusy(false);}
+ }
+ async function signOut(){cloudEpoch.current++;setSignedIn(false);setMode('local');setCloudList([]);setCloudMessages([]);setCloudActive(null);try{await authAdapter?.signOut();}catch{setCloudStatus('Local sign-out completed.');}}
+ async function openCloud(id){const epoch=cloudEpoch.current;setCloudBusy(true);try{const client=createCloudClient(()=>authAdapter.getAccessToken());const data=await client.messages(id);if(epoch===cloudEpoch.current){setCloudActive(id);setCloudMessages(data.messages);}}catch{if(epoch===cloudEpoch.current)setCloudStatus('Could not load cloud messages.');}finally{if(epoch===cloudEpoch.current)setCloudBusy(false);}}
+ async function syncLocal(){if(!active||!window.confirm('Upload user messages from this local conversation to cloud?'))return;const epoch=cloudEpoch.current;setCloudBusy(true);try{const result=await uploadLocalConversation(createCloudClient(()=>authAdapter.getAccessToken()),active);if(epoch===cloudEpoch.current){setCloudStatus(result.complete?'Upload completed.':'Upload incomplete. Check cloud history before retrying.');await refreshCloud();}}catch{if(epoch===cloudEpoch.current)setCloudStatus('Upload failed.');}finally{if(epoch===cloudEpoch.current)setCloudBusy(false);}}
  function cancel(){request.current?.abort();request.current=null;setBusy(false);setError('');}
  function create(){cancel();setDb(newConversation);setDraft('');}
  function choose(id){cancel();setDb(s=>selectConversation(s,id));setDraft('');}
@@ -23,13 +37,21 @@ export default function Chat({onBack}){
  }
  return <main className="chat-page"><div className="chat-shell">
  <header className="chat-header"><button type="button" onClick={onBack}><ArrowLeft size={18}/> Workspace</button><b><Bot size={22}/> HIR AI Chat</b><button type="button" onClick={create}><Plus size={18}/> New chat</button></header>
+ <section aria-label="Chat storage">
+ <h2>Storage</h2><button type="button" aria-pressed={mode==='local'} onClick={()=>setMode('local')}>Local chat</button>
+ <button type="button" aria-pressed={mode==='cloud'} onClick={()=>{setMode('cloud');if(signedIn)refreshCloud();}}>Cloud history</button>
+ {!signedIn&&<AuthPanel adapter={authAdapter} onAuthenticated={refreshCloud}/>}
+ {signedIn&&<><button type="button" disabled={cloudBusy} onClick={refreshCloud}>Refresh cloud</button><button type="button" disabled={cloudBusy||!active?.messages?.length} onClick={syncLocal}>Upload current local chat</button><button type="button" onClick={signOut}>Sign out</button></>}
+ {cloudStatus&&<p role="status">{cloudStatus}</p>}
+ {mode==='cloud'&&<section aria-label="Cloud history"><h3>Cloud conversations</h3>{cloudList.map(chat=><button type="button" key={chat.id} onClick={()=>openCloud(chat.id)}>{chat.title}</button>)}{cloudActive&&cloudMessages.map(m=><article key={m.id}><small>{m.role}</small><p>{m.content}</p></article>)}<p>Cloud history is read-only here. Use local chat to send messages.</p></section>}
+ </section>
  <nav aria-label="Conversations"><h2>Conversations</h2>{db.chats.map(c=><div key={c.id}><button type="button" aria-current={c.id===active?.id?'page':undefined} onClick={()=>choose(c.id)}>{c.title}</button><button type="button" aria-label={'Rename '+c.title} onClick={()=>{const t=window.prompt('Conversation title',c.title);if(t!==null)setDb(s=>renameConversation(s,c.id,t));}}>Rename</button><button type="button" aria-label={'Delete '+c.title} onClick={()=>{if(window.confirm('Delete this conversation?'))remove(c.id);}}><Trash2 size={15}/></button></div>)}</nav>
  <AgentManager agent={db.agent||'general'} onChange={agent=>setDb(s=>({...s,agent,skills:[]}))}/>
  <SkillManager agent={db.agent||'general'} selected={db.skills||[]} onChange={skills=>setDb(s=>({...s,skills}))}/>
  <ModelManager provider={provider} model={db.model||''} onChange={(p,m)=>setDb(s=>({...s,provider:p,model:m}))}/>
  {storageError&&<p role="alert">Conversation changes could not be saved on this device.</p>}
  <section className="chat-messages" aria-label="Conversation" aria-live="polite">{!messages.length&&<div className="chat-empty"><Bot size={40}/><h1>How can I help?</h1><p>Start a conversation in your HIR AI workspace.</p></div>}{messages.map(m=><article key={m.id} className={'chat-message '+m.role}><small>{m.role==='user'?'You':'HIR AI'+((m.agent?' · '+m.agent:'')+(m.model?' · '+m.model:m.provider?' · '+m.provider:''))}</small><p>{m.content}</p></article>)}{busy&&<p role="status">Thinking…</p>}{error&&<p role="alert">{error}</p>}</section>
- <form className="chat-form" onSubmit={send}><label className="sr-only" htmlFor="chat-input">Message</label><textarea id="chat-input" rows="2" placeholder="Message HIR AI..." value={draft} onChange={e=>setDraft(e.target.value)}/><button type="submit" disabled={!draft.trim()||busy}><Send size={19}/> Send</button></form>
+ {mode==='local'&&<form className="chat-form" onSubmit={send}><label className="sr-only" htmlFor="chat-input">Message</label><textarea id="chat-input" rows="2" placeholder="Message HIR AI..." value={draft} onChange={e=>setDraft(e.target.value)}/><button type="submit" disabled={!draft.trim()||busy}><Send size={19}/> Send</button></form>}
  <button className="chat-clear" type="button" onClick={clear}><Trash2 size={15}/> Clear current conversation</button>
  </div></main>;
 }
