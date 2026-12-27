@@ -8,6 +8,7 @@ import {createJwksVerifier} from './jwksVerifier.mjs';
 import {createCloudChats} from './cloudChats.mjs';
 import {createCloudRoutes} from './cloudRoutes.mjs';
 import {createCloudChatService} from './cloudChatService.mjs';
+import {createCloudRateLimit} from './cloudRateLimit.mjs';
 import {createCloudReplyLock} from './cloudReplyLock.mjs';
 const env=process.env;
 const configured=[env.DATABASE_URL,env.AUTH_PUBLIC_KEY||env.AUTH_JWKS_JSON,env.AUTH_ISSUER,env.AUTH_AUDIENCE];
@@ -23,7 +24,7 @@ if(configured.every(Boolean)){
  const generateReply=createCloudChatService({chats,generate:messages=>chat(messages)});
  const lock=createCloudReplyLock(pool);
  const reply=(user,id,input)=>lock(user,id,()=>generateReply(user,id,input));
- cloud=createCloudRoutes({requireSession:createSessionGuard({verifySession}),chats,reply});
+ cloud=createCloudRoutes({requireSession:createSessionGuard({verifySession}),chats,reply,consumeReply:createCloudRateLimit()});
 }
 const port=Number(process.env.PORT||8787);
 const server=http.createServer(async(req,res)=>{
