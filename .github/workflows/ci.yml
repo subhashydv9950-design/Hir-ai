@@ -1,0 +1,45 @@
+name: HIR AI CI
+on:
+  push:
+    branches: [feature/about-founder, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: hir_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: PostgreSQL schema smoke test
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d hir_test -v ON_ERROR_STOP=1 -f server/migrations/001_cloud_schema.sql
+          psql -h localhost -U postgres -d hir_test -v ON_ERROR_STOP=1 -c "SELECT 'hir_messages'::regclass, 'hir_current_user()'::regprocedure;"
+          psql -h localhost -U postgres -d hir_test -v ON_ERROR_STOP=1 -f server/migrations/rls_smoke_test.sql
+      - name: Run tests
+        env:
+          HIR_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/hir_test
+        run: npm test
+      - name: Build frontend
+        run: npm run build
