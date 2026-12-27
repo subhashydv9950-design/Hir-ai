@@ -22,7 +22,7 @@ export default function Chat({onBack,authAdapter=configuredAuth}){
  finally{if(cloudRequest.current===controller){cloudRequest.current=null;setCloudSending(false);}}
  }
  const active=db.chats.find(c=>c.id===db.active)||db.chats[0];const messages=active?.messages||[];const provider=db.provider||'auto';
- useEffect(()=>{setStorageError(!save(db));},[db]);useEffect(()=>()=>request.current?.abort(),[]);
+ useEffect(()=>{setStorageError(!save(db));},[db]);useEffect(()=>()=>{request.current?.abort();cloudRequest.current?.abort();},[]);
  async function refreshCloud(){
  if(!authAdapter)return;const epoch=cloudEpoch.current;setCloudBusy(true);
  try{const client=createCloudClient(()=>authAdapter.getAccessToken());const data=await client.list();if(epoch===cloudEpoch.current){setCloudList(data.conversations);setSignedIn(true);}}
@@ -51,7 +51,7 @@ export default function Chat({onBack,authAdapter=configuredAuth}){
  return <main className="chat-page"><div className="chat-shell">
  <header className="chat-header"><button type="button" onClick={onBack}><ArrowLeft size={18}/> Workspace</button><b><Bot size={22}/> HIR AI Chat</b><button type="button" onClick={create}><Plus size={18}/> New chat</button></header>
  <section aria-label="Chat storage">
- <h2>Storage</h2><button type="button" aria-pressed={mode==='local'} onClick={()=>setMode('local')}>Local chat</button>
+ <h2>Storage</h2><button type="button" aria-pressed={mode==='local'} onClick={()=>{cloudRequest.current?.abort();setMode('local');}}>Local chat</button>
  <button type="button" aria-pressed={mode==='cloud'} onClick={()=>{setMode('cloud');if(signedIn)refreshCloud();}}>Cloud history</button>
  {!signedIn&&<AuthPanel adapter={authAdapter} onAuthenticated={refreshCloud}/>}
  {signedIn&&<><button type="button" disabled={cloudBusy} onClick={refreshCloud}>Refresh cloud</button><button type="button" disabled={cloudBusy||!active?.messages?.length} onClick={syncLocal}>Upload current local chat</button><button type="button" onClick={signOut}>Sign out</button></>}
