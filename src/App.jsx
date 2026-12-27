@@ -1,4 +1,5 @@
 import About from './components/About';
+import Chat from './components/Chat';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clapperboard, Plus, Sparkles, FolderKanban, Film, Settings, Play, Pause, SkipBack, SkipForward, ArrowRight, CheckCircle2, Download, Upload, Volume2, VolumeX, Copy, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
 import { planScenes } from './lib/scenePlanner';
@@ -18,8 +19,8 @@ function loadWorkspace() {
 
 export default function App() {
   const [initial] = useState(loadWorkspace);
-  const [page, setPage] = useState(() => window.location.hash === '#about' ? 'about' : 'workspace');
-  useEffect(() => { const sync = () => setPage(window.location.hash === '#about' ? 'about' : 'workspace'); window.addEventListener('hashchange', sync); return () => window.removeEventListener('hashchange', sync); }, []);
+  const [page, setPage] = useState(() => ['#about','#chat'].includes(window.location.hash) ? window.location.hash.slice(1) : 'workspace');
+  useEffect(() => { const sync = () => setPage(['#about','#chat'].includes(window.location.hash) ? window.location.hash.slice(1) : 'workspace'); window.addEventListener('hashchange', sync); return () => window.removeEventListener('hashchange', sync); }, []);
   function navigate(next) { window.location.hash = next === 'about' ? 'about' : ''; setPage(next); }
   const [topic, setTopic] = useState(initial.topic);
   const [format, setFormat] = useState(initial.format);
@@ -182,6 +183,7 @@ export default function App() {
   }
 
   if (page === 'about') return <About onBack={() => navigate('workspace')} />;
+  if (page === 'chat') return <Chat onBack={() => navigate('workspace')} />;
   return <div className="layout">
     <aside className="side">
       <div className="brand"><span className="logo"><Clapperboard /></span><span><b>HIR AI</b><small>CREATIVE STUDIO</small></span></div>
@@ -189,6 +191,7 @@ export default function App() {
       <p className="muted label">MENU</p>
       <button className="nav selected"><FolderKanban /> Overview</button>
       <button className="nav" onClick={() => setShow(true)}><Film /> Video studio</button>
+      <button className="nav" onClick={() => navigate('chat')}>AI Chat</button>
       <button className="nav" onClick={() => navigate('about')}>About</button>
       <button className="nav" onClick={() => window.alert('Workspace settings will be added in a later version.')}><Settings /> Settings</button>
       <div className="side-bottom"><div className="user"><span>H</span><div><b>HIR Creator</b><small>Personal workspace</small></div></div></div>
