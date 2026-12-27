@@ -11,3 +11,12 @@ test('local chat remains usable without cloud credentials',async({page})=>{
  await page.getByRole('button',{name:'Local chat'}).click();
  await expect(page.getByPlaceholder('Message HIR AI...')).toHaveValue('Browser smoke test');
 });
+
+test('workspace navigation opens founder page and returns',async({page})=>{
+ await page.goto('/');
+ await page.getByRole('button',{name:'About',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'About HIR AI'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Subhash Yadav'})).toBeVisible();
+ await page.getByRole('button',{name:'Back to workspace'}).click();
+ await expect(page.getByRole('heading',{name:/Create videos/})).toBeVisible();
+});
