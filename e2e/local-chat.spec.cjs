@@ -1,4 +1,5 @@
 const {test,expect}=require('@playwright/test');
+test.use({baseURL:process.env.PLAYWRIGHT_BASE_URL||'http://127.0.0.1:5173'});
 test('local chat remains usable without cloud credentials',async({page})=>{
  await page.goto('/#chat');
  await expect(page.getByText('Cloud login is not configured. Local chat remains available.')).toBeVisible();
