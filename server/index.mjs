@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {readJson} from './requestJson.mjs';
 import {createReadiness} from './readiness.mjs';
 import {healthResponse} from './health.mjs';
 import {chat,available,models} from './providers.mjs';
@@ -42,8 +43,7 @@ const server=http.createServer(async(req,res)=>{
  if(!cloud)return send(503,{error:'Cloud not configured'});
  let input;
  if(req.method==='POST'){
- let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>100000)return send(413,{error:'Request too large'});}
- try{input=JSON.parse(raw);}catch{return send(400,{error:'Invalid JSON'});}
+ input=await readJson(req,100000);
  }
  const result=await cloud(req,pathname,input);return send(result.status,result.data);
  }
@@ -52,8 +52,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url==='/api/agents')return send(200,{agents:listAgents()});
  if(req.method==='GET'&&req.url==='/api/skills')return send(200,{skills:listSkills()});
  if(req.method!=='POST'||req.url!=='/api/chat')return send(404,{error:'Not found'});
- let body='';for await(const chunk of req){body+=chunk;if(body.length>200000)return send(413,{error:'Request too large'});}
- let input;try{input=JSON.parse(body);}catch{return send(400,{error:'Invalid JSON'});}
+ const input=await readJson(req,200000);
  const agent=input?.agent||'general';const skills=input?.skills??[];
  const messages=prepareAgent(input?.messages,agent,skills);
  const result=await chat(messages,input?.provider,{model:input?.model});
