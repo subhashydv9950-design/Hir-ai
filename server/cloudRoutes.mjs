@@ -1,6 +1,6 @@
 // Framework-neutral protected route dispatcher.
 // Call only from an authenticated HTTP adapter; identity comes from requireSession.
-export function createCloudRoutes({requireSession,chats,reply}){
+export function createCloudRoutes({requireSession,chats,reply,consumeReply}){
  return async function dispatch(req,pathname,body){
   const session=await requireSession(req);
   if(!session)return {status:401,data:{error:'Authentication required'}};
@@ -14,6 +14,7 @@ export function createCloudRoutes({requireSession,chats,reply}){
   if(match[2]==='/reply'){
    if(req.method!=='POST')return {status:405,data:{error:'Method not allowed'}};
    if(typeof reply!=='function')return {status:503,data:{error:'Cloud reply unavailable'}};
+   if(consumeReply){const quota=consumeReply(user);if(!quota.allowed)return {status:429,data:{error:'Too many requests',retryAfter:quota.retryAfter}};}
    return {status:200,data:await reply(user,id,body)};
   }
   if(messages&&req.method==='GET')return {status:200,data:{messages:await chats.messages(user,id)}};
