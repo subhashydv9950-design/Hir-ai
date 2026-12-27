@@ -6,7 +6,7 @@ export function createCloudClient(getToken){
   const token=await getToken();
   if(!token)throw new Error('Sign in required');
   // AI replies may have already triggered generation; never automatically replay them.
-  const safe=path!=='/'+path.split('/')[1]+'/reply'&&(method==='GET'||(method==='POST'&&typeof body?.id==='string'));
+  const safe=!path.endsWith('/reply')&&(method==='GET'||(method==='POST'&&typeof body?.id==='string'));
   const execute=async()=>{
    let response;
    try{response=await fetch('/api/conversations'+path,{method,signal,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
