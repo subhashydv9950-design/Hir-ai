@@ -6,17 +6,19 @@ async function stableId(value){
  return [h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
 }
 export async function uploadLocalConversation(client,conversation,signal){
+ if(signal?.aborted)throw new DOMException('Aborted','AbortError');
  if(!conversation||typeof conversation.id!=='string'||typeof conversation.title!=='string'||!Array.isArray(conversation.messages))throw new TypeError('Invalid conversation');
  const chatId=await stableId('hir-chat:'+conversation.id);
  const {conversation:remote}=await client.create(conversation.title,signal,chatId);
  if(!remote)throw Error('Cloud conversation ID conflict');
- let uploaded=0;
+ let uploaded=0,skipped=0;
  for(const [index,message] of conversation.messages.entries()){
-  if(message.role!=='user')continue;
+  if(message.role!=='user'){skipped++;continue;}
+  if(signal?.aborted)return {remoteId:remote.id,uploaded,complete:false,error:new DOMException('Aborted','AbortError')};
   if(typeof message.content!=='string')throw TypeError('Invalid message');
   const messageId=await stableId('hir-message:'+conversation.id+':'+(message.id||index)+':'+message.content);
   try{const result=await client.addMessage(remote.id,message.content,signal,messageId);if(!result.message)throw Error('Cloud message ID conflict');uploaded++;}
   catch(error){return {remoteId:remote.id,uploaded,complete:false,error};}
  }
- return {remoteId:remote.id,uploaded,complete:true};
+ return {remoteId:remote.id,uploaded,skipped,complete:true};
 }
