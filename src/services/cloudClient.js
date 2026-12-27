@@ -1,13 +1,19 @@
+import {retryIdempotent} from './cloudRetry.js';
 // Cloud API client. getToken must return a fresh provider-issued access token.
 // Tokens are never written to localStorage by this module.
 export function createCloudClient(getToken){
  async function call(path,{method='GET',body,signal}={}){
   const token=await getToken();
   if(!token)throw new Error('Sign in required');
-  const response=await fetch('/api/conversations'+path,{method,signal,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error||'Cloud request failed');
-  return data;
+  const safe=method==='GET'||(method==='POST'&&typeof body?.id==='string');
+  const execute=async()=>{
+   let response;
+   try{response=await fetch('/api/conversations'+path,{method,signal,headers:{Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});}
+   catch(error){if(error.name==='AbortError')throw error;throw Object.assign(error,{transient:true});}
+   if(!response.ok){const error=new Error('Cloud request failed');error.status=response.status;error.transient=[408,429,502,503,504].includes(response.status);throw error;}
+   return response.json();
+  };
+  return safe?retryIdempotent(execute,{signal}):execute();
  }
  return Object.freeze({
   list:signal=>call('',{signal}),
