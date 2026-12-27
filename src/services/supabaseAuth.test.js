@@ -32,3 +32,24 @@ test('logout clears memory and sends bearer token',async()=>{
 test('insecure auth URL is rejected',()=>{
  assert.throws(()=>createSupabaseAuthAdapter({url:'http://project.example',publishableKey:'public'}));
 });
+
+test('concurrent token refresh shares one request and rotates session',async()=>{
+ let calls=0;
+ const adapter=createSupabaseAuthAdapter({url:'https://project.example',publishableKey:'public',fetcher:async(url)=>{
+  calls++;
+  if(String(url).includes('grant_type=refresh_token')){
+   await Promise.resolve();
+   return response({...session,access_token:'new-access',refresh_token:'new-refresh'});
+  }
+  return response({...session,expires_at:1});
+ }});
+ await adapter.signIn('user@example.com','password');
+ assert.deepEqual(await Promise.all([adapter.getAccessToken(),adapter.getAccessToken()]),['new-access','new-access']);
+ assert.equal(calls,2);
+});
+test('failed token refresh clears session',async()=>{
+ const adapter=createSupabaseAuthAdapter({url:'https://project.example',publishableKey:'public',fetcher:async(url)=>String(url).includes('grant_type=refresh_token')?response({},401):response({...session,expires_at:1})});
+ await adapter.signIn('user@example.com','password');
+ assert.equal(await adapter.getAccessToken(),null);
+ assert.equal(await adapter.getAccessToken(),null);
+});
