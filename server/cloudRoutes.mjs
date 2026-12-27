@@ -8,7 +8,7 @@ export function createCloudRoutes({requireSession,chats,reply}){
   const base='/api/conversations';
   if(pathname===base&&req.method==='GET')return {status:200,data:{conversations:await chats.list(user)}};
   if(pathname===base&&req.method==='POST')return {status:201,data:{conversation:await chats.create(user,body?.title,body?.id)}};
-  const match=pathname.match(/^\/api\/conversations\/([^/]+)(\/messages)?$/);
+  const match=pathname.match(/^\/api\/conversations\/([^/]+)(\/messages|\/reply)?$/);
   if(!match)return {status:404,data:{error:'Not found'}};
   const id=match[1],messages=match[2]==='/messages';
   if(match[2]==='/reply'){
