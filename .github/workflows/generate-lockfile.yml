@@ -1,0 +1,32 @@
+name: Generate npm lockfile
+on:
+  push:
+    branches: [feature/about-founder]
+    paths: [.github/workflows/generate-lockfile.yml]
+permissions:
+  contents: write
+jobs:
+  lockfile:
+    if: github.repository == 'subhashydv9950-design/Hir-ai'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/about-founder
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate lockfile
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+      - name: Commit lockfile
+        run: |
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git config user.name github-actions[bot]
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git commit -m 'chore: add npm dependency lockfile'
+            git push origin HEAD:feature/about-founder
+          fi
