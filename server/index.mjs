@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {healthResponse} from './health.mjs';
 import {chat,available,models} from './providers.mjs';
 import {listAgents,prepareAgent} from './agents.mjs';
 import {listSkills} from './skills.mjs';
@@ -31,6 +32,8 @@ const server=http.createServer(async(req,res)=>{
  const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
  try{
  const pathname=new URL(req.url,'http://localhost').pathname;
+ const health=healthResponse(req.method,pathname);
+ if(health)return send(health.status,req.method==='HEAD'?null:health.data);
  if(pathname==='/api/conversations'||pathname.startsWith('/api/conversations/')){
  if(!cloud)return send(503,{error:'Cloud not configured'});
  let input;
