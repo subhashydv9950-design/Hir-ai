@@ -4,7 +4,7 @@ import {Pool} from 'pg';
 import {randomUUID} from 'node:crypto';
 import {createCloudChats} from './cloudChats.mjs';
 const url=process.env.HIR_TEST_DATABASE_URL;
-test('cloud chats persist and isolate users in PostgreSQL',{skip:!url},async()=>{
+test('cloud chats persist and isolate users in PostgreSQL',{skip:!url,timeout:30000},async()=>{
  const pool=new Pool({connectionString:url});
  const admin=await pool.connect();
  const role='hir_integration_test';
@@ -33,7 +33,9 @@ test('cloud chats persist and isolate users in PostgreSQL',{skip:!url},async()=>
   if(app)await app.end();
   await admin.query('RESET ROLE');
   await admin.query('DELETE FROM hir_profiles WHERE id=ANY($1::uuid[])',[[a,b]]);
-  await admin.query('DROP ROLE IF EXISTS hir_integration_test');
-  admin.release();await pool.end();
+  try{
+   await admin.query('DROP OWNED BY hir_integration_test');
+   await admin.query('DROP ROLE IF EXISTS hir_integration_test');
+  }finally{admin.release();await pool.end();}
  }
 });
