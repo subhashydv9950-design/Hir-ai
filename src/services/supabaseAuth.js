@@ -4,6 +4,7 @@ export function createSupabaseAuthAdapter({url,publishableKey,fetcher=fetch}){
  if(base.protocol!=='https:'||base.username||base.password)throw Error('HTTPS project URL required');
  if(!publishableKey)throw Error('Publishable key required');
  let session=null,refreshing=null;
+ // Deliberately memory-only: no refresh token is written to browser storage.
  async function request(path,body){
   const response=await fetcher(new URL('/auth/v1/'+path,base),{method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},body:JSON.stringify(body)});
   const data=await response.json();if(!response.ok)throw Error('Authentication failed');return data;
