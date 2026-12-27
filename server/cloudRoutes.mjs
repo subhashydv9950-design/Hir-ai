@@ -1,6 +1,6 @@
 // Framework-neutral protected route dispatcher.
 // Call only from an authenticated HTTP adapter; identity comes from requireSession.
-export function createCloudRoutes({requireSession,chats}){
+export function createCloudRoutes({requireSession,chats,reply}){
  return async function dispatch(req,pathname,body){
   const session=await requireSession(req);
   if(!session)return {status:401,data:{error:'Authentication required'}};
@@ -10,7 +10,12 @@ export function createCloudRoutes({requireSession,chats}){
   if(pathname===base&&req.method==='POST')return {status:201,data:{conversation:await chats.create(user,body?.title,body?.id)}};
   const match=pathname.match(/^\/api\/conversations\/([^/]+)(\/messages)?$/);
   if(!match)return {status:404,data:{error:'Not found'}};
-  const id=match[1],messages=Boolean(match[2]);
+  const id=match[1],messages=match[2]==='/messages';
+  if(match[2]==='/reply'){
+   if(req.method!=='POST')return {status:405,data:{error:'Method not allowed'}};
+   if(typeof reply!=='function')return {status:503,data:{error:'Cloud reply unavailable'}};
+   return {status:200,data:await reply(user,id,body)};
+  }
   if(messages&&req.method==='GET')return {status:200,data:{messages:await chats.messages(user,id)}};
   // Clients may persist user messages only. Assistant messages must come from trusted server code.
   if(messages&&req.method==='POST')return {status:201,data:{message:await chats.addMessage(user,id,'user',body?.content,body?.id)}};
