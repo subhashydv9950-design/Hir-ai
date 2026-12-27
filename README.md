@@ -4,7 +4,7 @@ An independent workspace for planning animated explainer videos.
 
 ## Run locally
 
-Run `npm test` to execute the scene planner, project import, and workspace recovery unit tests.
+Run `npm test` for the automated test suite. See [setup and verification](docs/setup.md) for gateway, cloud configuration, and deployment limitations.
 
 1. Install Node.js 20 or newer.
 2. Run `npm install`.
@@ -27,7 +27,7 @@ Run `npm test` to execute the scene planner, project import, and workspace recov
 
 ## Not implemented yet
 
-Hosted AI script generation, advanced multi-track editing, and MP4 export are future work. The editor includes browser-based narration playback using the device's available speech voices. Users can optionally upload a separate audio recording for each scene; recordings are persisted in browser IndexedDB across sessions and mixed into WebM export. Browser storage can be cleared by the browser or unavailable in private browsing. The interactive Three.js preview remains a live browser scene.
+The branch includes a hosted AI gateway implementation and optional cloud conversation code. Live provider and database integration are not verified by CI. Advanced multi-track editing and MP4 export are future work. The editor includes browser-based narration playback using the device's available speech voices. Users can optionally upload a separate audio recording for each scene; recordings are persisted in browser IndexedDB across sessions and mixed into WebM export. Browser storage can be cleared by the browser or unavailable in private browsing. The interactive Three.js preview remains a live browser scene.
 
 ## Independence and licenses
 
