@@ -1,0 +1,30 @@
+name: Browser smoke
+on:
+  push:
+    branches: [feature/about-founder]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # Install test runner without modifying tracked dependency files in CI.
+      - run: npm install --no-save --package-lock=false @playwright/test@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - run: npm run dev -- --host 127.0.0.1 > /tmp/hir-vite.log 2>&1 &
+      - run: |
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5173/ && exit 0; sleep 1; done
+          cat /tmp/hir-vite.log
+          exit 1
+      - run: npx playwright test e2e/local-chat.spec.cjs --project=chromium
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:5173
