@@ -5,8 +5,9 @@ export function createCloudChats(pool){
  const run=(user,work)=>withUserTransaction(pool,user,work);
  const valid=id=>{if(!uuid.test(id))throw Object.assign(new Error('Invalid ID'),{status:400});return id;};
  return {
- list:user=>run(user,async db=>(await db.query('SELECT id,title,created_at,updated_at FROM hir_conversations WHERE owner_id=$1 ORDER BY updated_at DESC LIMIT 100',[user])).rows),
+ list:user=>run(user,async db=>{await db.query('INSERT INTO hir_profiles(id) VALUES($1) ON CONFLICT(id) DO NOTHING',[user]);return (await db.query('SELECT id,title,created_at,updated_at FROM hir_conversations WHERE owner_id=$1 ORDER BY updated_at DESC LIMIT 100',[user])).rows;}),
  create:(user,title='New chat')=>run(user,async db=>{
+ await db.query('INSERT INTO hir_profiles(id) VALUES($1) ON CONFLICT(id) DO NOTHING',[user]);
  if(typeof title!=='string'||!title.trim()||title.length>200)throw Object.assign(new Error('Invalid title'),{status:400});
  return (await db.query('INSERT INTO hir_conversations(id,owner_id,title) VALUES($1,$2,$3) RETURNING id,title,created_at,updated_at',[randomUUID(),user,title.trim()])).rows[0];
  }),
