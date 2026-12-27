@@ -5,9 +5,11 @@ import ModelManager from './ModelManager.jsx';
 import AgentManager from './AgentManager.jsx';
 import SkillManager from './SkillManager.jsx';
 import AuthPanel from './AuthPanel.jsx';
+import {createSupabaseAuthAdapter} from '../services/supabaseAuth.js';
+const configuredAuth=import.meta.env.VITE_SUPABASE_URL&&import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?createSupabaseAuthAdapter({url:import.meta.env.VITE_SUPABASE_URL,publishableKey:import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}):null;
 import {createCloudClient} from '../services/cloudClient.js';
 import {uploadLocalConversation} from '../services/cloudSync.js';
-export default function Chat({onBack,authAdapter}){
+export default function Chat({onBack,authAdapter=configuredAuth}){
  const [db,setDb]=useState(load);const [draft,setDraft]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');const [storageError,setStorageError]=useState(false);const request=useRef(null);
  const [mode,setMode]=useState('local');const [signedIn,setSignedIn]=useState(false);const [cloudList,setCloudList]=useState([]);const [cloudMessages,setCloudMessages]=useState([]);const [cloudActive,setCloudActive]=useState(null);const [cloudBusy,setCloudBusy]=useState(false);const [cloudStatus,setCloudStatus]=useState('');
  const cloudEpoch=useRef(0);
