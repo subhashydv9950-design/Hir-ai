@@ -11,9 +11,9 @@ export function createCloudClient(getToken){
  }
  return Object.freeze({
   list:signal=>call('',{signal}),
-  create:(title,signal)=>call('',{method:'POST',body:{title},signal}),
+  create:(title,signal,id)=>call('',{method:'POST',body:{title,...(id?{id}:{})},signal}),
   messages:(id,signal)=>call('/'+encodeURIComponent(id)+'/messages',{signal}),
-  addMessage:(id,content,signal)=>call('/'+encodeURIComponent(id)+'/messages',{method:'POST',body:{content},signal}),
+  addMessage:(id,content,signal,messageId)=>call('/'+encodeURIComponent(id)+'/messages',{method:'POST',body:{content,...(messageId?{id:messageId}:{})},signal}),
   remove:(id,signal)=>call('/'+encodeURIComponent(id),{method:'DELETE',signal})
  });
 }
