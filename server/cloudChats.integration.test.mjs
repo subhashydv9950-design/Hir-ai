@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {createCloudChats} from './cloudChats.mjs';
 const url=process.env.HIR_TEST_DATABASE_URL;
 test('cloud chats persist and isolate users in PostgreSQL',{skip:!url,timeout:30000},async()=>{
- const pool=new Pool({connectionString:url});
+ const pool=new Pool({connectionString:url,connectionTimeoutMillis:5000});
  const admin=await pool.connect();
  const role='hir_integration_test';
  const a=randomUUID(),b=randomUUID(),id=randomUUID(),mid=randomUUID();
@@ -15,7 +15,7 @@ test('cloud chats persist and isolate users in PostgreSQL',{skip:!url,timeout:30
   await admin.query('GRANT USAGE ON SCHEMA public TO hir_integration_test');
   await admin.query('GRANT SELECT,INSERT,UPDATE,DELETE ON hir_profiles,hir_conversations,hir_messages TO hir_integration_test');
   const config=new URL(url);config.username=role;config.password='test-only';
-  app=new Pool({connectionString:config.toString()});
+  app=new Pool({connectionString:config.toString(),connectionTimeoutMillis:5000});
   const chats=createCloudChats(app);
   const created=await chats.create(a,'Integration chat',id);
   assert.equal(created.id,id);
@@ -31,9 +31,9 @@ test('cloud chats persist and isolate users in PostgreSQL',{skip:!url,timeout:30
   assert.deepEqual(await chats.messages(a,id),[]);
  }finally{
   if(app)await app.end();
-  await admin.query('RESET ROLE');
-  await admin.query('DELETE FROM hir_profiles WHERE id=ANY($1::uuid[])',[[a,b]]);
   try{
+   await admin.query('RESET ROLE');
+   await admin.query('DELETE FROM hir_profiles WHERE id=ANY($1::uuid[])',[[a,b]]);
    await admin.query('DROP OWNED BY hir_integration_test');
    await admin.query('DROP ROLE IF EXISTS hir_integration_test');
   }finally{admin.release();await pool.end();}
