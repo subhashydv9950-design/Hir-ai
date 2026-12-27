@@ -36,6 +36,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -d hir_test -v ON_ERROR_STOP=1 -f server/migrations/001_cloud_schema.sql
           psql -h localhost -U postgres -d hir_test -v ON_ERROR_STOP=1 -c "SELECT 'hir_messages'::regclass, 'hir_current_user()'::regprocedure;"
+          psql -h localhost -U postgres -d hir_test -v ON_ERROR_STOP=1 -f server/migrations/rls_smoke_test.sql
       - name: Run tests
         run: npm test
       - name: Build frontend
