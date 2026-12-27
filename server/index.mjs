@@ -13,9 +13,10 @@ const env=process.env;
 const configured=[env.DATABASE_URL,env.AUTH_PUBLIC_KEY||env.AUTH_JWKS_JSON,env.AUTH_ISSUER,env.AUTH_AUDIENCE];
 if(configured.some(Boolean)&&!configured.every(Boolean))throw new Error('Incomplete cloud configuration');
 let cloud=null;
+let pool=null;
 if(configured.every(Boolean)){
  const {Pool}=await import('pg');
- const pool=new Pool({connectionString:env.DATABASE_URL});
+ pool=new Pool({connectionString:env.DATABASE_URL,connectionTimeoutMillis:5000});
  if(env.AUTH_PUBLIC_KEY&&env.AUTH_JWKS_JSON)throw Error('Choose one verifier');
  const verifySession=env.AUTH_JWKS_JSON?createJwksVerifier({jwks:JSON.parse(env.AUTH_JWKS_JSON),issuer:env.AUTH_ISSUER,audience:env.AUTH_AUDIENCE}):createTokenVerifier({publicKey:env.AUTH_PUBLIC_KEY.replace(/\\n/g,'\n'),issuer:env.AUTH_ISSUER,audience:env.AUTH_AUDIENCE});
  const chats=createCloudChats(pool);
@@ -51,4 +52,18 @@ const server=http.createServer(async(req,res)=>{
  return send(200,{...result,agent,skills});
  }catch(error){return send(error.status||500,{error:error.status?error.message:'Server error'});}
 });
+let shuttingDown=false;
+async function shutdown(){
+ if(shuttingDown)return;
+ shuttingDown=true;
+ const timer=setTimeout(()=>process.exit(1),15000);
+ timer.unref();
+ try{
+  await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
+  if(pool)await pool.end();
+  clearTimeout(timer);
+ }catch(error){console.error('Shutdown failed',error);process.exitCode=1;clearTimeout(timer);}
+}
+process.once('SIGTERM',shutdown);
+process.once('SIGINT',shutdown);
 server.listen(port,'127.0.0.1',()=>console.log('Hir AI gateway on http://127.0.0.1:'+port));
