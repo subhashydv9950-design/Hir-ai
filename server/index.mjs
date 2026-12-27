@@ -8,6 +8,7 @@ import {createJwksVerifier} from './jwksVerifier.mjs';
 import {createCloudChats} from './cloudChats.mjs';
 import {createCloudRoutes} from './cloudRoutes.mjs';
 import {createCloudChatService} from './cloudChatService.mjs';
+import {createCloudReplyLock} from './cloudReplyLock.mjs';
 const env=process.env;
 const configured=[env.DATABASE_URL,env.AUTH_PUBLIC_KEY||env.AUTH_JWKS_JSON,env.AUTH_ISSUER,env.AUTH_AUDIENCE];
 if(configured.some(Boolean)&&!configured.every(Boolean))throw new Error('Incomplete cloud configuration');
@@ -18,7 +19,9 @@ if(configured.every(Boolean)){
  if(env.AUTH_PUBLIC_KEY&&env.AUTH_JWKS_JSON)throw Error('Choose one verifier');
  const verifySession=env.AUTH_JWKS_JSON?createJwksVerifier({jwks:JSON.parse(env.AUTH_JWKS_JSON),issuer:env.AUTH_ISSUER,audience:env.AUTH_AUDIENCE}):createTokenVerifier({publicKey:env.AUTH_PUBLIC_KEY.replace(/\\n/g,'\n'),issuer:env.AUTH_ISSUER,audience:env.AUTH_AUDIENCE});
  const chats=createCloudChats(pool);
- const reply=createCloudChatService({chats,generate:messages=>chat(messages)});
+ const generateReply=createCloudChatService({chats,generate:messages=>chat(messages)});
+ const lock=createCloudReplyLock(pool);
+ const reply=(user,id,input)=>lock(user,id,()=>generateReply(user,id,input));
  cloud=createCloudRoutes({requireSession:createSessionGuard({verifySession}),chats,reply});
 }
 const port=Number(process.env.PORT||8787);
