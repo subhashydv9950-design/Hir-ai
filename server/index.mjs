@@ -7,6 +7,7 @@ import {createTokenVerifier} from './tokenVerifier.mjs';
 import {createJwksVerifier} from './jwksVerifier.mjs';
 import {createCloudChats} from './cloudChats.mjs';
 import {createCloudRoutes} from './cloudRoutes.mjs';
+import {createCloudChatService} from './cloudChatService.mjs';
 const env=process.env;
 const configured=[env.DATABASE_URL,env.AUTH_PUBLIC_KEY||env.AUTH_JWKS_JSON,env.AUTH_ISSUER,env.AUTH_AUDIENCE];
 if(configured.some(Boolean)&&!configured.every(Boolean))throw new Error('Incomplete cloud configuration');
@@ -16,7 +17,9 @@ if(configured.every(Boolean)){
  const pool=new Pool({connectionString:env.DATABASE_URL});
  if(env.AUTH_PUBLIC_KEY&&env.AUTH_JWKS_JSON)throw Error('Choose one verifier');
  const verifySession=env.AUTH_JWKS_JSON?createJwksVerifier({jwks:JSON.parse(env.AUTH_JWKS_JSON),issuer:env.AUTH_ISSUER,audience:env.AUTH_AUDIENCE}):createTokenVerifier({publicKey:env.AUTH_PUBLIC_KEY.replace(/\\n/g,'\n'),issuer:env.AUTH_ISSUER,audience:env.AUTH_AUDIENCE});
- cloud=createCloudRoutes({requireSession:createSessionGuard({verifySession}),chats:createCloudChats(pool)});
+ const chats=createCloudChats(pool);
+ const reply=createCloudChatService({chats,generate:messages=>chat(messages)});
+ cloud=createCloudRoutes({requireSession:createSessionGuard({verifySession}),chats,reply});
 }
 const port=Number(process.env.PORT||8787);
 const server=http.createServer(async(req,res)=>{
