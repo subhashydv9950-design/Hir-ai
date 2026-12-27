@@ -20,6 +20,7 @@ export function createCloudClient(getToken){
   create:(title,signal,id)=>call('',{method:'POST',body:{title,...(id?{id}:{})},signal}),
   messages:(id,signal)=>call('/'+encodeURIComponent(id)+'/messages',{signal}),
   addMessage:(id,content,signal,messageId)=>call('/'+encodeURIComponent(id)+'/messages',{method:'POST',body:{content,...(messageId?{id:messageId}:{})},signal}),
+  reply:(id,content,signal,messageId,assistantId)=>call('/'+encodeURIComponent(id)+'/reply',{method:'POST',body:{content,id:messageId,assistantId},signal}),
   remove:(id,signal)=>call('/'+encodeURIComponent(id),{method:'DELETE',signal})
  });
 }
