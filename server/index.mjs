@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {createReadiness} from './readiness.mjs';
 import {healthResponse} from './health.mjs';
 import {chat,available,models} from './providers.mjs';
 import {listAgents,prepareAgent} from './agents.mjs';
@@ -27,6 +28,7 @@ if(configured.every(Boolean)){
  const reply=(user,id,input)=>lock(user,id,()=>generateReply(user,id,input));
  cloud=createCloudRoutes({requireSession:createSessionGuard({verifySession}),chats,reply,consumeReply:createCloudRateLimit()});
 }
+const readiness=createReadiness(pool);
 const port=Number(process.env.PORT||8787);
 const server=http.createServer(async(req,res)=>{
  const send=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
@@ -34,6 +36,8 @@ const server=http.createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
  const health=healthResponse(req.method,pathname);
  if(health)return send(health.status,req.method==='HEAD'?null:health.data);
+ const ready=await readiness(req.method,pathname);
+ if(ready)return send(ready.status,req.method==='HEAD'?null:ready.data);
  if(pathname==='/api/conversations'||pathname.startsWith('/api/conversations/')){
  if(!cloud)return send(503,{error:'Cloud not configured'});
  let input;
