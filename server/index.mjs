@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {configureHttpTimeouts} from './httpTimeouts.mjs';
 import {readJson} from './requestJson.mjs';
 import {createReadiness} from './readiness.mjs';
 import {healthResponse} from './health.mjs';
@@ -59,6 +60,7 @@ const server=http.createServer(async(req,res)=>{
  return send(200,{...result,agent,skills});
  }catch(error){return send(error.status||500,{error:error.status?error.message:'Server error'});}
 });
+configureHttpTimeouts(server);
 let shuttingDown=false;
 async function shutdown(){
  if(shuttingDown)return;
